@@ -7,11 +7,11 @@ export default function PeterConsole() {
   return (
     <div className="h-full">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-white tracking-tight">Peter Console</h1>
+        <h1 className="text-3xl font-bold text-foreground tracking-tight">Peter Console</h1>
         <p className="text-muted-foreground mt-1">Direct access to the outreach and communications agent.</p>
       </div>
-      
-      <ChatInterface 
+
+      <ChatInterface
         endpointUrl={endpoint}
         agentName="Peter (board.ai)"
         description="Crafts hyper-personalized outreach based on Analyst's research."

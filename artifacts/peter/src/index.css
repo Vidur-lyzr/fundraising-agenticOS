@@ -1,8 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: 'Inter', sans-serif;
+  --font-sans: 'DM Sans', sans-serif;
+  --font-serif: 'Playfair Display', serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   --color-background: hsl(var(--background));
@@ -22,50 +23,43 @@
   --color-ring: hsl(var(--ring));
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
-  
+
   --color-success: hsl(var(--success));
   --color-warning: hsl(var(--warning));
 }
 
 :root {
-  /* Enforce Dark Mode Universally */
-  color-scheme: dark;
-  
-  /* Deep Charcoal Background */
-  --background: 210 25% 7%;
-  --foreground: 210 40% 98%;
-  
-  /* Slightly lighter charcoal for cards */
-  --card: 210 25% 10%;
-  --card-foreground: 210 40% 98%;
-  
-  /* Lyzr Blue */
-  --primary: 217 91% 60%;
-  --primary-foreground: 0 0% 100%;
-  
-  /* Secondary / Surface elements */
-  --secondary: 210 25% 15%;
-  --secondary-foreground: 210 40% 98%;
-  
-  /* Muted text and backgrounds */
-  --muted: 210 25% 14%;
-  --muted-foreground: 215 20% 65%;
-  
-  /* Accents */
-  --accent: 217 91% 20%;
-  --accent-foreground: 217 91% 80%;
-  
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 210 40% 98%;
-  
-  --success: 142 71% 45%;
-  --warning: 38 92% 50%;
-  
-  --border: 210 25% 16%;
-  --input: 210 25% 16%;
-  --ring: 217 91% 60%;
+  color-scheme: light;
 
-  --radius: 0.75rem;
+  --background: 36 33% 94%;
+  --foreground: 25 35% 18%;
+
+  --card: 36 30% 96%;
+  --card-foreground: 25 35% 18%;
+
+  --primary: 25 62% 25%;
+  --primary-foreground: 36 33% 94%;
+
+  --secondary: 36 25% 90%;
+  --secondary-foreground: 25 35% 18%;
+
+  --muted: 36 20% 88%;
+  --muted-foreground: 25 20% 45%;
+
+  --accent: 30 40% 35%;
+  --accent-foreground: 36 33% 94%;
+
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 36 33% 94%;
+
+  --success: 142 55% 35%;
+  --warning: 38 92% 50%;
+
+  --border: 30 15% 85%;
+  --input: 30 15% 85%;
+  --ring: 25 62% 25%;
+
+  --radius: 0.5rem;
 }
 
 @layer base {
@@ -73,8 +67,12 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/30 selection:text-primary-foreground;
-    /* Custom scrollbar for webkit */
+    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-foreground;
+    background-image:
+      linear-gradient(rgba(103, 57, 27, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(103, 57, 27, 0.03) 1px, transparent 1px);
+    background-size: 24px 24px;
+
     &::-webkit-scrollbar {
       width: 8px;
       height: 8px;
@@ -92,28 +90,35 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply tracking-tight font-semibold;
+    @apply tracking-tight font-semibold font-serif;
+    color: hsl(var(--foreground));
   }
 }
 
 @layer utilities {
   .glass {
-    @apply bg-card/60 backdrop-blur-xl border border-white/5;
+    @apply bg-card border border-border shadow-sm;
   }
-  
+
   .glass-panel {
-    @apply bg-secondary/40 backdrop-blur-md border border-white/5 shadow-xl shadow-black/40;
+    @apply bg-secondary/60 border border-border shadow-md;
   }
 
   .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-br from-white to-white/60;
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, hsl(25, 62%, 25%), hsl(30, 55%, 45%));
   }
 
   .animate-pulse-slow {
     animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
-  
+
   .terminal-text {
-    @apply font-mono text-sm text-green-400;
+    @apply font-mono text-sm;
+    color: hsl(25, 62%, 25%);
+  }
+
+  .warm-glow {
+    box-shadow: 0 0 20px rgba(103, 57, 27, 0.08);
   }
 }

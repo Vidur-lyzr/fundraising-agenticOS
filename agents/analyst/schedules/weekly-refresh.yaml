@@ -1,10 +1,14 @@
 id: weekly-refresh
 prompt: >
-  Find investors in the database whose last_researched_at is older than 7 days or NULL using query-database.
-  For up to 10 of them, re-research: check for new portfolio investments, recent blog posts, thesis changes.
-  Update their records with any new information using write-database.
+  Execute the deep-research-workflow skill for weekly investor refresh.
+  Use query-database to find up to 10 investors whose last_researched_at is older than 7 days or NULL.
+  For each investor, re-run phases 4-6 of the deep-research-workflow:
+  deep partner intelligence (check for new posts, talks, investments),
+  competitive analysis (new portfolio additions), and re-scoring.
+  Update records with any new information using write-database.
   Recalculate lyzr_fit_score if thesis or focus areas have changed.
   Update last_researched_at to current timestamp.
+  Log all refresh actions to agent_log.
 cron: "0 8 * * 1"
 mode: repeat
 enabled: true

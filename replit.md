@@ -1,4 +1,4 @@
-# Peter — Lyzr Series B Fundraising Agent System
+# Agent Peter — Lyzr Fundraising AgenticOS
 
 ## Overview
 
@@ -18,7 +18,24 @@ Two-agent fundraising intelligence system for Lyzr's Series B round. Features an
 - **Agent runtime**: gitclaw SDK (`query()`) — git-native agent framework
 - **Agent spec**: gitagent v0.1.0 — framework-agnostic agent standard
 - **LLM**: Anthropic Claude Sonnet via gitclaw multi-provider support
-- **Frontend**: React + Vite, Tailwind CSS (dark theme)
+- **Frontend**: React + Vite, Tailwind CSS v4 (warm earthy theme)
+- **Fonts**: Playfair Display (headings/serif), DM Sans (body/sans), JetBrains Mono (monospace)
+
+## Design System — Warm Earthy Theme
+
+The UI uses a light, warm palette:
+- **Background**: hsl(36, 33%, 94%) — warm cream
+- **Primary**: hsl(25, 62%, 25%) — deep brown
+- **Cards**: hsl(36, 30%, 96%) — slightly lighter cream
+- **Text**: hsl(25, 35%, 18%) — dark brown
+- **Muted**: hsl(25, 20%, 45%) — medium brown
+- **Border**: hsl(30, 15%, 85%) — soft tan
+- **Body**: Faint grid texture overlay (rgba(103, 57, 27, 0.03))
+- **Headings**: Playfair Display serif font
+- **Body text**: DM Sans sans-serif font
+- **Code**: JetBrains Mono monospace font
+
+Custom utilities: `.glass` (card with border), `.glass-panel` (elevated panel), `.text-gradient` (brown gradient text), `.warm-glow` (subtle brown shadow), `.terminal-text` (mono brown text)
 
 ## Structure
 
@@ -37,25 +54,28 @@ workspace/
 │   │   │   ├── write-database.yaml
 │   │   │   ├── send-email.yaml
 │   │   │   └── scripts/       # Bash scripts executed by gitclaw tool-loader
-│   │   │       ├── search-google.sh   # Serper API via curl
-│   │   │       ├── scrape-webpage.sh  # Firecrawl API via curl
-│   │   │       ├── query-database.sh  # psql read-only queries
-│   │   │       ├── write-database.sh  # psql INSERT/UPDATE
-│   │   │       └── send-email.sh      # Instantly API via curl
 │   │   ├── knowledge/         # Lyzr business model, customers, target firms
-│   │   ├── skills/            # Research, scoring, database skills (SKILL.md + frontmatter)
+│   │   ├── skills/            # Research, scoring, database, monitoring skills
+│   │   │   ├── research-vc-firm/    # Basic VC research methodology
+│   │   │   ├── deep-research-workflow/  # 6-phase comprehensive research pipeline
+│   │   │   ├── score-fit/           # 0-100 scoring rubric
+│   │   │   ├── populate-database/   # Database write patterns
+│   │   │   └── monitor-social/      # Social media signal monitoring
+│   │   ├── schedules/         # gitclaw cron schedule YAML files
+│   │   │   ├── daily-vc-discovery.yaml      # 9AM — find 5 new VCs
+│   │   │   ├── daily-enrichment.yaml        # 11AM — enrich pending records
+│   │   │   ├── daily-social-monitoring.yaml # 2PM — monitor social signals
+│   │   │   └── weekly-refresh.yaml          # Mon 8AM — refresh stale data
 │   │   ├── memory/            # Git-backed persistence (MEMORY.md)
 │   │   ├── hooks/             # Lifecycle hooks (hooks.yaml + scripts/)
-│   │   │   ├── hooks.yaml     # pre_tool_use, post_response events
-│   │   │   └── scripts/       # Hook scripts (log-action.sh, save-memory.sh)
 │   │   └── .gitagent/         # Runtime state (gitignored)
 │   └── peter/                 # Peter Outreach agent (same structure)
 ├── artifacts/
 │   ├── api-server/            # Express API server
 │   │   └── src/
-│   │       ├── routes/        # dashboard, investors, emails, agents, activity
+│   │       ├── routes/        # dashboard, investors, emails, agents, activity, schedules
 │   │       └── lib/
-│   │           └── agent-engine.ts  # Thin gitclaw query() wrapper (no tool() calls)
+│   │           └── agent-engine.ts  # Thin gitclaw query() wrapper
 │   └── peter/                 # React frontend (Vite)
 │       └── src/
 │           ├── pages/         # Dashboard, Investors, Analyst, Peter, Campaigns, Architecture
@@ -79,11 +99,27 @@ Three tables:
 ## Scheduler (gitclaw 1.1.0)
 
 The system uses gitclaw's native cron-based scheduler (`startScheduler()` from `schedule-runner.js`). Schedules are YAML files in `agents/analyst/schedules/`:
-- **daily-vc-discovery** — 9:00 AM daily, finds 10 new VCs and adds to database
+- **daily-vc-discovery** — 9:00 AM daily, runs deep-research-workflow skill for 5 new VCs
 - **daily-enrichment** — 11:00 AM daily, enriches pending/partial records with deep research
+- **daily-social-monitoring** — 2:00 PM daily, monitors social signals for high-fit investors (70+)
 - **weekly-refresh** — 8:00 AM Mondays, re-researches stale records (>7 days old)
 
-Scheduler starts on server boot and is controllable via API.
+Scheduler starts on server boot and is controllable via API (`/api/schedules` GET/PUT/reload).
+
+## Agent Skills
+
+### Analyst Skills
+- **research-vc-firm**: Basic 5-step VC research methodology
+- **deep-research-workflow**: Comprehensive 6-phase pipeline (discovery, firm intel, partner ID, deep research, competitive analysis, scoring)
+- **score-fit**: 0-100 scoring rubric (thesis 30pts, portfolio 25pts, signals 25pts, stage 20pts)
+- **populate-database**: Database write patterns and logging
+- **monitor-social**: Social signal monitoring with HOT/WARM/NEUTRAL/COLD classification
+
+### Peter Skills
+- **craft-opening-email**: Personalized outreach based on research
+- **craft-followup**: Value-add follow-up strategy (max 3)
+- **build-investment-memo**: Custom memo generation
+- **read-database**: Standardized investor/email queries
 
 ## Natural Language Search
 
@@ -119,8 +155,6 @@ The agent-engine.ts is a **thin wrapper** around gitclaw's `query()` SDK. It doe
 3. For each tool YAML with `implementation.script`, gitclaw spawns the bash script
 4. Scripts receive tool args as JSON on stdin and return results on stdout
 5. Tool results stream back through `query()` as `GCMessage` events
-
-This is the gitclaw-native way — tools are defined as YAML+scripts in the git repo, not as inline code.
 
 ### Hook Event Names (gitclaw runtime)
 

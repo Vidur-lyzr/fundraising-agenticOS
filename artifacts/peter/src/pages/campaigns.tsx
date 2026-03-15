@@ -31,9 +31,9 @@ export default function Campaigns() {
 
   const getStatusIcon = (status: string) => {
     switch (status.toLowerCase()) {
-      case 'draft': return <Clock className="w-4 h-4 text-yellow-500" />;
-      case 'sent': return <Send className="w-4 h-4 text-blue-400" />;
-      case 'opened': return <CheckCircle2 className="w-4 h-4 text-green-400" />;
+      case 'draft': return <Clock className="w-4 h-4 text-warning" />;
+      case 'sent': return <Send className="w-4 h-4 text-primary" />;
+      case 'opened': return <CheckCircle2 className="w-4 h-4 text-success" />;
       case 'replied': return <CheckCircle2 className="w-4 h-4 text-primary" />;
       default: return <AlertCircle className="w-4 h-4 text-muted-foreground" />;
     }
@@ -42,7 +42,7 @@ export default function Campaigns() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold text-white tracking-tight">Campaigns</h1>
+        <h1 className="text-3xl font-bold text-foreground tracking-tight">Campaigns</h1>
         <p className="text-muted-foreground mt-1">Review and manage generated outreach sequences.</p>
       </div>
 
@@ -53,43 +53,40 @@ export default function Campaigns() {
           <div className="glass rounded-xl p-12 text-center text-muted-foreground">No emails found. Ask Peter to draft some.</div>
         ) : (
           emails?.map((email) => (
-            <div key={email.id} className="glass rounded-xl overflow-hidden border border-white/10 flex flex-col group">
-              {/* Email Header */}
-              <div className="p-4 border-b border-white/5 bg-secondary/30 flex justify-between items-center">
+            <div key={email.id} className="glass rounded-xl overflow-hidden flex flex-col group">
+              <div className="p-4 border-b border-border bg-secondary/40 flex justify-between items-center">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-card border border-white/10 rounded-lg">
+                  <div className="p-2 bg-card border border-border rounded-lg">
                     {getStatusIcon(email.status)}
                   </div>
                   <div>
-                    <h3 className="font-semibold text-white">{email.investorName} <span className="text-muted-foreground font-normal">@ {email.firmName}</span></h3>
-                    <p className="text-xs font-mono text-muted-foreground mt-0.5">Status: <span className="text-white/80 uppercase">{email.status}</span></p>
+                    <h3 className="font-semibold text-foreground">{email.investorName} <span className="text-muted-foreground font-normal">@ {email.firmName}</span></h3>
+                    <p className="text-xs font-mono text-muted-foreground mt-0.5">Status: <span className="text-foreground/80 uppercase">{email.status}</span></p>
                   </div>
                 </div>
-                
+
                 {email.status.toLowerCase() === 'draft' && (
-                  <button 
+                  <button
                     onClick={() => handleSend(email.id)}
                     disabled={sendMutation.isPending}
-                    className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-all shadow-lg shadow-primary/20 font-medium text-sm disabled:opacity-50"
+                    className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-all shadow-sm font-medium text-sm disabled:opacity-50"
                   >
                     {sendMutation.isPending ? "Sending..." : "Approve & Send"}
                     <Send className="w-4 h-4" />
                   </button>
                 )}
               </div>
-              
-              {/* Email Content */}
+
               <div className="p-6 bg-card">
                 <div className="mb-4">
-                  <p className="text-sm text-muted-foreground">Subject: <span className="text-white font-medium">{email.subject}</span></p>
+                  <p className="text-sm text-muted-foreground">Subject: <span className="text-foreground font-medium">{email.subject}</span></p>
                 </div>
-                <div className="prose prose-invert prose-sm max-w-none bg-black/20 p-4 rounded-lg border border-white/5">
-                  <p className="whitespace-pre-wrap font-sans text-white/90 leading-relaxed">{email.body}</p>
+                <div className="prose prose-sm max-w-none bg-secondary/30 p-4 rounded-lg border border-border">
+                  <p className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed">{email.body}</p>
                 </div>
               </div>
-              
-              {/* Metadata */}
-              <div className="px-6 py-3 bg-black/40 text-xs font-mono text-muted-foreground flex gap-6">
+
+              <div className="px-6 py-3 bg-secondary/50 text-xs font-mono text-muted-foreground flex gap-6 border-t border-border">
                 <span>Created: {email.sentAt ? format(new Date(email.sentAt), "PPp") : "Pending"}</span>
                 {email.openedAt && <span>Opened: {format(new Date(email.openedAt), "PPp")}</span>}
                 {email.instantlyCampaignId && <span>Instantly ID: {email.instantlyCampaignId}</span>}

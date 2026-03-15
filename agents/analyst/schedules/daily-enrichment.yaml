@@ -1,11 +1,14 @@
 id: daily-enrichment
 prompt: >
-  Find investors in the database with enrichment_status = 'pending' or 'partial' using query-database.
-  For up to 5 of them, do deep research: search for their LinkedIn, recent blog posts, portfolio companies, and investment thesis.
-  Update each investor record with the enriched data using write-database.
-  Set enrichment_status to 'complete' and research_status to 'complete' after enrichment.
-  Update last_researched_at to the current timestamp.
-  Also calculate and update their lyzr_fit_score (0-100) based on alignment with Lyzr's AI agent platform thesis.
+  Execute the deep-research-workflow skill for investor enrichment.
+  Use query-database to find up to 5 investors with enrichment_status = 'pending' or 'partial'.
+  For each investor, run phases 2-6 of the deep-research-workflow to complete their profile:
+  firm intelligence, partner matching, deep partner research, competitive analysis, and scoring.
+  Update each record using write-database with all enriched fields.
+  Set enrichment_status to 'complete' and research_status to 'complete'.
+  Update last_researched_at to current timestamp.
+  Calculate lyzr_fit_score using the score-fit skill methodology.
+  Log all enrichment actions to agent_log.
 cron: "0 11 * * *"
 mode: repeat
 enabled: true
