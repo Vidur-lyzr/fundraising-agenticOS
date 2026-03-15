@@ -169,6 +169,31 @@ paths:
                 items:
                   $ref: "#/components/schemas/Email"
 
+  /emails/{emailId}:
+    put:
+      operationId: updateEmail
+      tags: [emails]
+      summary: Update an email draft
+      parameters:
+        - name: emailId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmail"
+      responses:
+        "200":
+          description: Updated email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Email"
+
   /emails/{emailId}/send:
     post:
       operationId: sendEmail
@@ -444,6 +469,14 @@ components:
         - investorId
         - emailType
         - status
+
+    UpdateEmail:
+      type: object
+      properties:
+        subject:
+          type: string
+        body:
+          type: string
 
     AgentChatRequest:
       type: object

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useGetDashboardStats, useGetActivity, getChatWithPeterUrl } from "@workspace/api-client-react";
-import { Users, Mail, Database, Send, ArrowRight, Search, Sparkles, Workflow, Brain, BarChart3 } from "lucide-react";
+import { Users, Database, Send, ArrowRight, Search, Sparkles, Workflow, Brain, BarChart3, Mail } from "lucide-react";
 import { format } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -145,7 +145,7 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="w-full max-w-2xl mb-12">
+            <div className="w-full max-w-2xl mb-10">
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                 {NUDGES.map((nudge, i) => (
                   <motion.button
@@ -225,73 +225,78 @@ export default function Dashboard() {
         )}
       </AnimatePresence>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <CompactMetric title="VCs Tracked" value={statsLoading ? "—" : stats?.totalInvestors || 0} sub={enrichment ? `${enrichment.complete} enriched` : undefined} />
-        <CompactMetric title="Researched" value={statsLoading ? "—" : stats?.researchedCount || 0} sub={statsLoading ? undefined : `of ${stats?.totalInvestors || 0}`} />
-        <CompactMetric title="Emails Sent" value={statsLoading ? "—" : stats?.emailsSent || 0} sub={`${statsLoading ? 0 : stats?.emailsOpened || 0} opened`} />
-        <CompactMetric title="Meetings" value={statsLoading ? "—" : stats?.meetingsScheduled || 0} sub="Scheduled" accent />
-      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <CompactMetric title="VCs Tracked" value={statsLoading ? "—" : stats?.totalInvestors || 0} sub={enrichment ? `${enrichment.complete} enriched` : undefined} />
+            <CompactMetric title="Researched" value={statsLoading ? "—" : stats?.researchedCount || 0} sub={statsLoading ? undefined : `of ${stats?.totalInvestors || 0}`} />
+            <CompactMetric title="Emails Sent" value={statsLoading ? "—" : stats?.emailsSent || 0} sub={`${statsLoading ? 0 : stats?.emailsOpened || 0} opened`} />
+            <CompactMetric title="Meetings" value={statsLoading ? "—" : stats?.meetingsScheduled || 0} sub="Scheduled" accent />
+          </div>
 
-      <div className="glass rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <span className="text-sm font-semibold text-foreground">Recent Activity</span>
-          <span className="text-xs text-muted-foreground">{recentActivity.length} actions</span>
+          <Link href="/investors" className="block glass rounded-xl p-4 hover:border-primary/20 transition-all group">
+            <div className="flex items-center gap-2 mb-1">
+              <Database className="w-4 h-4 text-primary" />
+              <span className="text-sm font-medium text-foreground">Investor Database</span>
+              <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors ml-auto" />
+            </div>
+            <p className="text-xs text-muted-foreground">Browse, enrich, and research all tracked VCs.</p>
+          </Link>
+
+          <Link href="/workflows" className="block glass rounded-xl p-4 hover:border-primary/20 transition-all group">
+            <div className="flex items-center gap-2 mb-1">
+              <Workflow className="w-4 h-4 text-primary" />
+              <span className="text-sm font-medium text-foreground">Workflows</span>
+              <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors ml-auto" />
+            </div>
+            <p className="text-xs text-muted-foreground">Manage automated skill flows and schedulers.</p>
+          </Link>
         </div>
-        {activityLoading ? (
-          <div className="p-8 text-center text-muted-foreground text-sm">Loading...</div>
-        ) : recentActivity.length === 0 ? (
-          <div className="p-8 text-center text-muted-foreground text-sm">No recent activity. Start by asking Peter to research a firm.</div>
-        ) : (
-          <div className="divide-y divide-border">
-            {recentActivity.map((entry: any, i: number) => (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: i * 0.03 }}
-                key={entry.id}
-                className="px-5 py-3 flex items-start gap-3 hover:bg-secondary/30 transition-colors"
-              >
-                <div className={cn(
-                  "w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5",
-                  entry.agent === "analyst" ? "bg-primary/10 text-primary" : "bg-accent/10 text-accent"
-                )}>
-                  {entry.agent === "analyst" ? <Users className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-foreground capitalize">{formatAction(entry.action)}</span>
-                    <span className="text-xs text-muted-foreground">{entry.agent}</span>
-                  </div>
-                  {entry.details && (
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{entry.details}</p>
-                  )}
-                </div>
-                <span className="text-xs text-muted-foreground/60 shrink-0">
-                  {format(new Date(entry.createdAt), "MMM d, HH:mm")}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </div>
 
-      <div className="flex gap-3">
-        <Link href="/investors" className="flex-1 glass rounded-xl p-4 hover:border-primary/20 transition-all group">
-          <div className="flex items-center gap-2 mb-1">
-            <Database className="w-4 h-4 text-primary" />
-            <span className="text-sm font-medium text-foreground">Investor Database</span>
-            <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors ml-auto" />
+        <div className="glass rounded-xl overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+            <span className="text-sm font-semibold text-foreground">Recent Activity</span>
+            <span className="text-xs text-muted-foreground">{recentActivity.length} actions</span>
           </div>
-          <p className="text-xs text-muted-foreground">Browse, enrich, and research all tracked VCs.</p>
-        </Link>
-        <Link href="/workflows" className="flex-1 glass rounded-xl p-4 hover:border-primary/20 transition-all group">
-          <div className="flex items-center gap-2 mb-1">
-            <Workflow className="w-4 h-4 text-primary" />
-            <span className="text-sm font-medium text-foreground">Workflows</span>
-            <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors ml-auto" />
+          <div className="flex-1 overflow-y-auto max-h-[320px]">
+            {activityLoading ? (
+              <div className="p-8 text-center text-muted-foreground text-sm">Loading...</div>
+            ) : recentActivity.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground text-sm">No recent activity. Start by asking Peter to research a firm.</div>
+            ) : (
+              <div className="divide-y divide-border">
+                {recentActivity.map((entry: any, i: number) => (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: i * 0.03 }}
+                    key={entry.id}
+                    className="px-5 py-3 flex items-start gap-3 hover:bg-secondary/30 transition-colors"
+                  >
+                    <div className={cn(
+                      "w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5",
+                      entry.agent === "analyst" ? "bg-primary/10 text-primary" : "bg-accent/10 text-accent"
+                    )}>
+                      {entry.agent === "analyst" ? <Users className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground capitalize">{formatAction(entry.action)}</span>
+                        <span className="text-xs text-muted-foreground">{entry.agent}</span>
+                      </div>
+                      {entry.details && (
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{entry.details}</p>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground/60 shrink-0">
+                      {format(new Date(entry.createdAt), "MMM d, HH:mm")}
+                    </span>
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </div>
-          <p className="text-xs text-muted-foreground">Manage automated skill flows and schedulers.</p>
-        </Link>
+        </div>
       </div>
     </div>
   );

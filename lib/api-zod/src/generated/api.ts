@@ -193,6 +193,33 @@ export const GetEmailsByInvestorResponse = zod.array(
 );
 
 /**
+ * @summary Update an email draft
+ */
+export const UpdateEmailParams = zod.object({
+  emailId: zod.coerce.number(),
+});
+
+export const UpdateEmailBody = zod.object({
+  subject: zod.string().optional(),
+  body: zod.string().optional(),
+});
+
+export const UpdateEmailResponse = zod.object({
+  id: zod.number(),
+  investorId: zod.number(),
+  emailType: zod.string(),
+  subject: zod.string().nullish(),
+  body: zod.string().nullish(),
+  sentAt: zod.string().nullish(),
+  openedAt: zod.string().nullish(),
+  repliedAt: zod.string().nullish(),
+  instantlyCampaignId: zod.string().nullish(),
+  status: zod.string(),
+  investorName: zod.string().nullish(),
+  firmName: zod.string().nullish(),
+});
+
+/**
  * @summary Send a draft email
  */
 export const SendEmailParams = zod.object({

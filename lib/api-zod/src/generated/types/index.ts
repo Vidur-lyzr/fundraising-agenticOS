@@ -21,4 +21,5 @@ export * from "./listEmailsParams";
 export * from "./listInvestorsParams";
 export * from "./listInvestorsSortOrder";
 export * from "./pipelineStage";
+export * from "./updateEmail";
 export * from "./updateInvestor";

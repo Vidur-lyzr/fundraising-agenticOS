@@ -27,6 +27,7 @@ import type {
   Investor,
   ListEmailsParams,
   ListInvestorsParams,
+  UpdateEmail,
   UpdateInvestor,
 } from "./api.schemas";
 
@@ -639,6 +640,93 @@ export function useGetEmailsByInvestor<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Update an email draft
+ */
+export const getUpdateEmailUrl = (emailId: number) => {
+  return `/api/emails/${emailId}`;
+};
+
+export const updateEmail = async (
+  emailId: number,
+  updateEmail: UpdateEmail,
+  options?: RequestInit,
+): Promise<Email> => {
+  return customFetch<Email>(getUpdateEmailUrl(emailId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateEmail),
+  });
+};
+
+export const getUpdateEmailMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEmail>>,
+    TError,
+    { emailId: number; data: BodyType<UpdateEmail> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEmail>>,
+  TError,
+  { emailId: number; data: BodyType<UpdateEmail> },
+  TContext
+> => {
+  const mutationKey = ["updateEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEmail>>,
+    { emailId: number; data: BodyType<UpdateEmail> }
+  > = (props) => {
+    const { emailId, data } = props ?? {};
+
+    return updateEmail(emailId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEmail>>
+>;
+export type UpdateEmailMutationBody = BodyType<UpdateEmail>;
+export type UpdateEmailMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an email draft
+ */
+export const useUpdateEmail = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEmail>>,
+    TError,
+    { emailId: number; data: BodyType<UpdateEmail> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEmail>>,
+  TError,
+  { emailId: number; data: BodyType<UpdateEmail> },
+  TContext
+> => {
+  return useMutation(getUpdateEmailMutationOptions(options));
+};
 
 /**
  * @summary Send a draft email

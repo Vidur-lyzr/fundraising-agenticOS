@@ -109,6 +109,11 @@ export interface Email {
   firmName?: string | null;
 }
 
+export interface UpdateEmail {
+  subject?: string;
+  body?: string;
+}
+
 export interface AgentChatRequest {
   message: string;
   sessionId?: string;

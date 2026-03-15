@@ -78,7 +78,7 @@ workspace/
 │   │           └── agent-engine.ts  # Thin gitclaw query() wrapper
 │   └── peter/                 # React frontend (Vite)
 │       └── src/
-│           ├── pages/         # Home, Investors, Workflows, Analyst, Peter, Campaigns, Architecture
+│           ├── pages/         # Home, Investors, Workflows, Agent Console (unified Analyst+Peter), Campaigns, Architecture
 │           ├── components/    # Layout, chat interface, UI components
 │           └── hooks/         # SSE chat hook
 ├── lib/
@@ -93,7 +93,7 @@ workspace/
 
 Three tables:
 - **investors**: VC/PE firm records with partner info, thesis, fit scores, research/outreach status. Enhanced with: geography, checkSizeMin/Max (in millions), stageFocus, fundSize, source, enrichmentStatus (pending/partial/complete), lastResearchedAt
-- **emails**: Email drafts and tracking (type, subject, body, status, timestamps)
+- **emails**: Email drafts and tracking (type, subject, body, status, timestamps). Drafts editable via PUT /emails/:emailId. All sends guardrailed to vidur@lyzr.ai during demo phase.
 - **agent_log**: Agent activity log for both agents
 
 ## Skill Flows (gitclaw workflows)
@@ -181,7 +181,12 @@ Backend maps gitclaw `GCMessage` types to SSE events:
 - `delta` → `{type:"delta", delta: content}`
 - `tool_use` → `{type:"tool_use", name, input}`
 - `tool_result` → `{type:"tool_result", name, result}`
+- `thinking` → `{type:"thinking", step, category, detail, total}` — structured step-by-step activity (categories: thinking/research/database/analysis/writing/action/done)
 - `system` (error subtype) → `{type:"error", message}`
+
+### Email Guardrail (Demo Mode)
+
+All email sends are hardcoded to route to `vidur@lyzr.ai` with a `[DEMO]` subject prefix. This guardrail is enforced server-side in `routes/emails.ts` — the frontend also displays a warning banner. The guardrail constant `GUARDRAIL_RECIPIENT` must be changed when ready for production.
 
 ## Key Commands
 
