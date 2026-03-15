@@ -8,7 +8,8 @@ import {
   Code2,
   Terminal,
   Activity,
-  UserCircle
+  UserCircle,
+  Workflow
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +17,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
 
   const navItems = [
-    { href: "/", label: "Dashboard", icon: Home },
+    { href: "/", label: "Home", icon: Home },
     { href: "/investors", label: "Investor Database", icon: Database },
+    { href: "/workflows", label: "Workflows", icon: Workflow },
     { href: "/analyst", label: "Analyst Console", icon: Search },
     { href: "/peter", label: "Peter Console", icon: Mail },
     { href: "/campaigns", label: "Campaigns", icon: Send },
@@ -31,15 +33,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <aside className="w-72 border-r border-border bg-card flex flex-col justify-between shrink-0">
         <div className="p-6">
-          <div className="flex items-center gap-3 mb-10">
+          <div className="flex items-center gap-4 mb-10">
             <img
               src={`${import.meta.env.BASE_URL}peter-avatar.png`}
               alt="Agent Peter"
-              className="w-9 h-9 rounded-full border border-primary/20"
+              className="w-14 h-14 rounded-full border-2 border-primary/20 shadow-md"
             />
             <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg tracking-tight text-foreground leading-tight">Agent Peter</span>
-              <span className="text-[10px] text-muted-foreground font-medium tracking-wide">Lyzr Fundraising AgenticOS</span>
+              <span className="font-serif font-bold text-xl tracking-tight text-foreground leading-tight">Agent Peter</span>
+              <span className="text-xs text-muted-foreground font-medium tracking-wide mt-0.5">Lyzr Fundraising AgenticOS</span>
             </div>
           </div>
 

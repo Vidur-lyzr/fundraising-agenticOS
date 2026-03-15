@@ -14,18 +14,22 @@ router.get("/schedules", async (_req, res): Promise<void> => {
 
 router.put("/schedules/:id", async (req, res): Promise<void> => {
   const { id } = req.params;
-  const { enabled } = req.body;
+  const { enabled, cron } = req.body;
 
-  if (typeof enabled !== "boolean") {
-    res.status(400).json({ error: "enabled must be a boolean" });
+  const updates: { enabled?: boolean; cron?: string } = {};
+  if (typeof enabled === "boolean") updates.enabled = enabled;
+  if (typeof cron === "string" && cron.trim()) updates.cron = cron.trim();
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Provide 'enabled' (boolean) and/or 'cron' (string)" });
     return;
   }
 
   try {
-    await updateScheduleStatus(id, enabled);
+    await updateScheduleStatus(id, updates);
     const schedules = await getSchedules();
     const updated = schedules.find(s => s.id === id);
-    res.json(updated || { id, enabled });
+    res.json(updated || { id, ...updates });
   } catch (err) {
     res.status(500).json({ error: "Failed to update schedule" });
   }

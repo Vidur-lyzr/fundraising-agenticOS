@@ -169,9 +169,9 @@ export async function getSchedules(): Promise<ScheduleDefinition[]> {
   return _discoverSchedules(agentDir);
 }
 
-export async function updateScheduleStatus(id: string, enabled: boolean): Promise<void> {
+export async function updateScheduleStatus(id: string, updates: { enabled?: boolean; cron?: string }): Promise<void> {
   const agentDir = getAgentDir("analyst");
-  await _updateScheduleMeta(agentDir, id, { enabled });
+  await _updateScheduleMeta(agentDir, id, updates);
   await reloadAgentSchedules();
 }
 

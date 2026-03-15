@@ -78,7 +78,7 @@ workspace/
 │   │           └── agent-engine.ts  # Thin gitclaw query() wrapper
 │   └── peter/                 # React frontend (Vite)
 │       └── src/
-│           ├── pages/         # Dashboard, Investors, Analyst, Peter, Campaigns, Architecture
+│           ├── pages/         # Home, Investors, Workflows, Analyst, Peter, Campaigns, Architecture
 │           ├── components/    # Layout, chat interface, UI components
 │           └── hooks/         # SSE chat hook
 ├── lib/

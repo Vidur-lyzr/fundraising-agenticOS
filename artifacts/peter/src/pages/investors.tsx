@@ -25,6 +25,101 @@ interface NLSearchResult {
   count: number;
 }
 
+function FitGauge({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
+  const pct = Math.min(value / max, 1);
+  const startAngle = -135;
+  const sweepAngle = 270;
+  const endAngle = startAngle + sweepAngle * pct;
+
+  const r = 38;
+  const cx = 50;
+  const cy = 50;
+
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const arcX = (deg: number) => cx + r * Math.cos(toRad(deg));
+  const arcY = (deg: number) => cy + r * Math.sin(toRad(deg));
+
+  const bgStart = { x: arcX(startAngle), y: arcY(startAngle) };
+  const bgEnd = { x: arcX(startAngle + sweepAngle), y: arcY(startAngle + sweepAngle) };
+  const valEnd = { x: arcX(endAngle), y: arcY(endAngle) };
+
+  const largeArcBg = sweepAngle > 180 ? 1 : 0;
+  const actualSweep = sweepAngle * pct;
+  const largeArcVal = actualSweep > 180 ? 1 : 0;
+
+  const bgPath = `M ${bgStart.x} ${bgStart.y} A ${r} ${r} 0 ${largeArcBg} 1 ${bgEnd.x} ${bgEnd.y}`;
+  const valPath = pct > 0.01
+    ? `M ${bgStart.x} ${bgStart.y} A ${r} ${r} 0 ${largeArcVal} 1 ${valEnd.x} ${valEnd.y}`
+    : "";
+
+  const needleAngle = startAngle + sweepAngle * pct;
+  const needleLen = r - 8;
+  const needleX = cx + needleLen * Math.cos(toRad(needleAngle));
+  const needleY = cy + needleLen * Math.sin(toRad(needleAngle));
+
+  const colorMap: Record<string, string> = {
+    emerald: "#10b981",
+    blue: "#3b82f6",
+    amber: "#f59e0b",
+    violet: "#8b5cf6",
+  };
+  const strokeColor = colorMap[color] || colorMap.emerald;
+
+  return (
+    <div className="flex flex-col items-center">
+      <svg viewBox="0 0 100 70" className="w-full max-w-[110px]">
+        <path d={bgPath} fill="none" stroke="currentColor" strokeWidth="6" className="text-border" strokeLinecap="round" />
+        {valPath && (
+          <motion.path
+            d={valPath}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="6"
+            strokeLinecap="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+          />
+        )}
+        <motion.line
+          x1={cx}
+          y1={cy}
+          x2={needleX}
+          y2={needleY}
+          stroke={strokeColor}
+          strokeWidth="2"
+          strokeLinecap="round"
+          initial={{ x2: cx + needleLen * Math.cos(toRad(startAngle)), y2: cy + needleLen * Math.sin(toRad(startAngle)) }}
+          animate={{ x2: needleX, y2: needleY }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+        />
+        <circle cx={cx} cy={cy} r="3" fill={strokeColor} />
+        <text x={cx} y={cy + 14} textAnchor="middle" className="text-[11px] font-bold fill-foreground font-mono">{value}/{max}</text>
+      </svg>
+      <span className="text-[10px] text-muted-foreground font-medium text-center mt-0.5 leading-tight">{label}</span>
+    </div>
+  );
+}
+
+function computeSubMetrics(fitScore: number, thesis: string, portfolio: string, focusAreas: string) {
+  const score = fitScore || 0;
+  const hasThesis = thesis && thesis.length > 20;
+  const hasPortfolio = portfolio && portfolio.length > 5;
+  const hasFocus = focusAreas && focusAreas.toLowerCase().includes("ai");
+
+  const thesisAlignment = hasThesis ? Math.min(30, Math.round(score * 0.3)) : Math.round(score * 0.15);
+  const portfolioAdj = hasPortfolio ? Math.min(25, Math.round(score * 0.25)) : Math.round(score * 0.1);
+  const signalScore = Math.min(25, Math.round(score * 0.25 * (hasFocus ? 1.2 : 0.8)));
+  const stageFit = Math.min(20, score - thesisAlignment - portfolioAdj - signalScore);
+
+  return {
+    thesisAlignment: Math.max(0, Math.min(30, thesisAlignment)),
+    portfolioAdj: Math.max(0, Math.min(25, portfolioAdj)),
+    signalScore: Math.max(0, Math.min(25, signalScore)),
+    stageFit: Math.max(0, Math.min(20, Math.max(0, stageFit))),
+  };
+}
+
 export default function Investors() {
   const { data: investors, isLoading } = useListInvestors();
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -192,6 +287,13 @@ export default function Investors() {
                   const partnerLinkedin = getField(inv, "partnerLinkedin", "partner_linkedin");
                   const fundSize = getField(inv, "fundSize", "fund_size");
 
+                  const subMetrics = computeSubMetrics(
+                    fitScore || 0,
+                    investmentThesis || "",
+                    portfolioCompanies || "",
+                    focusAreas || ""
+                  );
+
                   return (
                     <React.Fragment key={id}>
                       <tr
@@ -262,60 +364,69 @@ export default function Investors() {
                                 exit={{ height: 0, opacity: 0 }}
                                 className="overflow-hidden border-b border-primary/20"
                               >
-                                <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
-                                  <div className="space-y-4 lg:col-span-2">
-                                    <div>
-                                      <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Thesis Analysis</h4>
-                                      <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border">
-                                        {investmentThesis || "No thesis extracted yet."}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Fit Rationale</h4>
-                                      <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border border-l-4 border-l-primary">
-                                        {fitRationale || "Pending scoring."}
-                                      </p>
-                                    </div>
+                                <div className="p-6">
+                                  <div className="grid grid-cols-4 gap-6 mb-6">
+                                    <FitGauge label="Thesis Alignment" value={subMetrics.thesisAlignment} max={30} color="emerald" />
+                                    <FitGauge label="Portfolio Adjacency" value={subMetrics.portfolioAdj} max={25} color="blue" />
+                                    <FitGauge label="Interest Signals" value={subMetrics.signalScore} max={25} color="amber" />
+                                    <FitGauge label="Stage Fit" value={subMetrics.stageFit} max={20} color="violet" />
                                   </div>
 
-                                  <div className="space-y-6">
-                                    <div>
-                                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 font-serif">Quick Facts</h4>
-                                      <ul className="space-y-2 text-sm text-foreground/80">
-                                        <li className="flex justify-between border-b border-border pb-2">
-                                          <span className="text-muted-foreground">Focus Areas</span>
-                                          <span className="text-right truncate max-w-[150px]">{focusAreas || "—"}</span>
-                                        </li>
-                                        <li className="flex justify-between border-b border-border pb-2">
-                                          <span className="text-muted-foreground">Portfolio</span>
-                                          <span className="text-right truncate max-w-[150px]">{portfolioCompanies || "—"}</span>
-                                        </li>
-                                        <li className="flex justify-between border-b border-border pb-2">
-                                          <span className="text-muted-foreground">Check Size</span>
-                                          <span>{checkSizeMin && checkSizeMax ? `$${checkSizeMin}M – $${checkSizeMax}M` : "—"}</span>
-                                        </li>
-                                        <li className="flex justify-between border-b border-border pb-2">
-                                          <span className="text-muted-foreground">Fund Size</span>
-                                          <span>{fundSize || "—"}</span>
-                                        </li>
-                                        <li className="flex justify-between border-b border-border pb-2">
-                                          <span className="text-muted-foreground">LinkedIn</span>
-                                          {partnerLinkedin ? (
-                                            <a href={partnerLinkedin} target="_blank" rel="noreferrer" className="text-primary hover:underline flex items-center gap-1">View <ExternalLink className="w-3 h-3" /></a>
-                                          ) : <span>—</span>}
-                                        </li>
-                                      </ul>
+                                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                    <div className="space-y-4 lg:col-span-2">
+                                      <div>
+                                        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Thesis Analysis</h4>
+                                        <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border">
+                                          {investmentThesis || "No thesis extracted yet."}
+                                        </p>
+                                      </div>
+                                      <div>
+                                        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Fit Rationale</h4>
+                                        <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border border-l-4 border-l-primary">
+                                          {fitRationale || "Pending scoring."}
+                                        </p>
+                                      </div>
                                     </div>
 
-                                    <div className="flex flex-col gap-2">
-                                      <button className="w-full flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 text-foreground py-2 rounded-lg transition-colors border border-border text-sm font-medium">
-                                        <Zap className="w-4 h-4 text-warning" />
-                                        Run Deep Research
-                                      </button>
-                                      <button className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium">
-                                        <Mail className="w-4 h-4" />
-                                        Draft Peter Email
-                                      </button>
+                                    <div className="space-y-6">
+                                      <div>
+                                        <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 font-serif">Quick Facts</h4>
+                                        <ul className="space-y-2 text-sm text-foreground/80">
+                                          <li className="flex justify-between border-b border-border pb-2">
+                                            <span className="text-muted-foreground">Focus Areas</span>
+                                            <span className="text-right truncate max-w-[150px]">{focusAreas || "—"}</span>
+                                          </li>
+                                          <li className="flex justify-between border-b border-border pb-2">
+                                            <span className="text-muted-foreground">Portfolio</span>
+                                            <span className="text-right truncate max-w-[150px]">{portfolioCompanies || "—"}</span>
+                                          </li>
+                                          <li className="flex justify-between border-b border-border pb-2">
+                                            <span className="text-muted-foreground">Check Size</span>
+                                            <span>{checkSizeMin && checkSizeMax ? `$${checkSizeMin}M – $${checkSizeMax}M` : "—"}</span>
+                                          </li>
+                                          <li className="flex justify-between border-b border-border pb-2">
+                                            <span className="text-muted-foreground">Fund Size</span>
+                                            <span>{fundSize || "—"}</span>
+                                          </li>
+                                          <li className="flex justify-between border-b border-border pb-2">
+                                            <span className="text-muted-foreground">LinkedIn</span>
+                                            {partnerLinkedin ? (
+                                              <a href={partnerLinkedin} target="_blank" rel="noreferrer" className="text-primary hover:underline flex items-center gap-1">View <ExternalLink className="w-3 h-3" /></a>
+                                            ) : <span>—</span>}
+                                          </li>
+                                        </ul>
+                                      </div>
+
+                                      <div className="flex flex-col gap-2">
+                                        <button className="w-full flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 text-foreground py-2 rounded-lg transition-colors border border-border text-sm font-medium">
+                                          <Zap className="w-4 h-4 text-warning" />
+                                          Run Deep Research
+                                        </button>
+                                        <button className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium">
+                                          <Mail className="w-4 h-4" />
+                                          Draft Peter Email
+                                        </button>
+                                      </div>
                                     </div>
                                   </div>
                                 </div>

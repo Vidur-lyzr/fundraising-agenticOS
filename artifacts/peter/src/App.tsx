@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import Dashboard from "@/pages/dashboard";
 import Investors from "@/pages/investors";
+import WorkflowsPage from "@/pages/workflows";
 import AnalystConsole from "@/pages/analyst";
 import PeterConsole from "@/pages/peter";
 import Campaigns from "@/pages/campaigns";
@@ -27,6 +28,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Dashboard} />
         <Route path="/investors" component={Investors} />
+        <Route path="/workflows" component={WorkflowsPage} />
         <Route path="/analyst" component={AnalystConsole} />
         <Route path="/peter" component={PeterConsole} />
         <Route path="/campaigns" component={Campaigns} />
@@ -44,7 +46,6 @@ function App() {
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <Router />
         </WouterRouter>
-        {/* Placeholder Toaster if components/ui is populated later, else ignored safely by React if missing implementation internals */}
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
