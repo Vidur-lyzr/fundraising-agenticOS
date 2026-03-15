@@ -92,19 +92,19 @@ function FitGauge({ label, value, max, color }: { label: string; value: number; 
       </div>
       <div className="flex items-center gap-1 mt-0.5">
         <span className="text-[10px] text-muted-foreground font-medium text-center leading-tight">{label}</span>
-        <button
-          onClick={(e) => { e.stopPropagation(); setShowTooltip(!showTooltip); }}
-          className="text-muted-foreground/40 hover:text-primary transition-colors shrink-0"
+        <span
+          onMouseEnter={() => setShowTooltip(true)}
+          onMouseLeave={() => setShowTooltip(false)}
+          className="text-muted-foreground/40 hover:text-primary transition-colors shrink-0 cursor-help"
         >
           <HelpCircle className="w-2.5 h-2.5" />
-        </button>
+        </span>
       </div>
       {showTooltip && (
-        <div className="absolute z-20 top-full mt-1 left-1/2 -translate-x-1/2 bg-card border border-border rounded-lg shadow-lg p-3 w-[220px] text-xs text-muted-foreground leading-relaxed"
-          onClick={(e) => e.stopPropagation()}
+        <div
+          className="absolute z-20 top-full mt-1 left-1/2 -translate-x-1/2 bg-card border border-border rounded-lg shadow-lg p-3 w-[220px] text-xs text-muted-foreground leading-relaxed pointer-events-none"
         >
           {METRIC_DESCRIPTIONS[label] || "No description available."}
-          <button onClick={(e) => { e.stopPropagation(); setShowTooltip(false); }} className="block mt-1.5 text-primary text-[10px] font-medium">Close</button>
         </div>
       )}
     </div>
@@ -155,8 +155,8 @@ function QuickFactsModal({ data, onClose }: { data: any; onClose: () => void }) 
           <FactRow label="Tier" value={data.firmTier ? `Tier ${data.firmTier}` : null} />
           <FactRow label="Geography" value={data.geography} />
           <FactRow label="Stage Focus" value={data.stageFocus} />
-          <FactRow label="Focus Areas" value={data.focusAreas} full />
-          <FactRow label="Portfolio Companies" value={data.portfolioCompanies} full />
+          <FactRow label="Focus Areas" value={data.focusAreas} tags />
+          <FactRow label="Portfolio Companies" value={data.portfolioCompanies} tags />
           <FactRow label="Check Size" value={data.checkSizeMin && data.checkSizeMax ? `$${data.checkSizeMin}M – $${data.checkSizeMax}M` : null} />
           <FactRow label="Fund Size" value={data.fundSize} />
           <FactRow label="Fit Score" value={data.fitScore ? `${data.fitScore} / 100` : null} />
@@ -176,13 +176,34 @@ function QuickFactsModal({ data, onClose }: { data: any; onClose: () => void }) 
   );
 }
 
-function FactRow({ label, value, full }: { label: string; value: any; full?: boolean }) {
+function FactRow({ label, value, full, tags }: { label: string; value: any; full?: boolean; tags?: boolean }) {
   if (!value) return (
     <div className="flex justify-between items-start py-2 border-b border-border last:border-0">
       <span className="text-sm text-muted-foreground">{label}</span>
       <span className="text-sm text-muted-foreground/40">—</span>
     </div>
   );
+  if (tags && typeof value === "string") {
+    const items = value.split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean);
+    const isPortfolio = label.toLowerCase().includes("portfolio");
+    return (
+      <div className="flex flex-col gap-1.5 py-2 border-b border-border last:border-0">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <div className="flex flex-wrap gap-1">
+          {items.map((item: string, i: number) => (
+            <span key={i} className={cn(
+              "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border",
+              isPortfolio
+                ? "bg-secondary text-foreground/70 border-border"
+                : "bg-primary/10 text-primary border-primary/20"
+            )}>
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn("py-2 border-b border-border last:border-0", full ? "flex flex-col gap-1" : "flex justify-between items-start")}>
       <span className="text-sm text-muted-foreground shrink-0">{label}</span>
@@ -700,17 +721,33 @@ export default function Investors() {
                                           </button>
                                         </div>
                                         <ul className="space-y-2 text-sm text-foreground/80">
-                                          <li className="flex justify-between border-b border-border pb-2">
-                                            <span className="text-muted-foreground">Focus Areas</span>
-                                            <span className="text-right truncate max-w-[150px]" title={focusAreas || ""}>{focusAreas || "—"}</span>
+                                          <li className="flex flex-col gap-1.5 border-b border-border pb-2">
+                                            <span className="text-muted-foreground text-xs font-medium">Focus Areas</span>
+                                            {focusAreas ? (
+                                              <div className="flex flex-wrap gap-1">
+                                                {focusAreas.split(/[,;]+/).map((area: string) => area.trim()).filter(Boolean).map((area: string, i: number) => (
+                                                  <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary/10 text-primary border border-primary/20">
+                                                    {area}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            ) : <span className="text-muted-foreground/40">—</span>}
                                           </li>
-                                          <li className="flex justify-between border-b border-border pb-2">
-                                            <span className="text-muted-foreground">Portfolio</span>
-                                            <span className="text-right truncate max-w-[150px]" title={portfolioCompanies || ""}>{portfolioCompanies || "—"}</span>
+                                          <li className="flex flex-col gap-1.5 border-b border-border pb-2">
+                                            <span className="text-muted-foreground text-xs font-medium">Portfolio</span>
+                                            {portfolioCompanies ? (
+                                              <div className="flex flex-wrap gap-1">
+                                                {portfolioCompanies.split(/[,;]+/).map((c: string) => c.trim()).filter(Boolean).map((c: string, i: number) => (
+                                                  <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-secondary text-foreground/70 border border-border">
+                                                    {c}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            ) : <span className="text-muted-foreground/40">—</span>}
                                           </li>
                                           <li className="flex justify-between border-b border-border pb-2">
                                             <span className="text-muted-foreground">Check Size</span>
-                                            <span>{checkSizeMin && checkSizeMax ? `$${checkSizeMin}M – $${checkSizeMax}M` : "—"}</span>
+                                            <span>{checkSizeMin && checkSizeMax ? `$${checkSizeMin}M – $${checkSizeMax}M` : (fundSize ? fundSize : "—")}</span>
                                           </li>
                                           <li className="flex justify-between border-b border-border pb-2">
                                             <span className="text-muted-foreground">Fund Size</span>
@@ -732,7 +769,7 @@ export default function Investors() {
                                         </button>
                                         <button className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium">
                                           <Mail className="w-4 h-4" />
-                                          Draft Peter Email
+                                          Draft Email
                                         </button>
                                       </div>
                                     </div>

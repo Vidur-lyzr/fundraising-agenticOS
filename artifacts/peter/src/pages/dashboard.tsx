@@ -127,7 +127,7 @@ export default function Dashboard() {
                   value={message}
                   onChange={e => setMessage(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Ask Peter anything — research investors, draft emails, run workflows..."
+                  placeholder="Ask Peter anything — research investors, draft emails, run skillflows..."
                   rows={3}
                   className="w-full bg-transparent px-5 pt-4 pb-2 text-sm text-foreground placeholder:text-muted-foreground/50 resize-none focus:outline-none"
                 />
@@ -246,7 +246,7 @@ export default function Dashboard() {
           <Link href="/workflows" className="block glass rounded-xl p-4 hover:border-primary/20 transition-all group">
             <div className="flex items-center gap-2 mb-1">
               <Workflow className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium text-foreground">Workflows</span>
+              <span className="text-sm font-medium text-foreground">Skillflows</span>
               <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors ml-auto" />
             </div>
             <p className="text-xs text-muted-foreground">Manage automated skill flows and schedulers.</p>

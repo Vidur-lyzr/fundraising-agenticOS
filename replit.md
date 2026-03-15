@@ -78,7 +78,7 @@ workspace/
 │   │           └── agent-engine.ts  # Thin gitclaw query() wrapper
 │   └── peter/                 # React frontend (Vite)
 │       └── src/
-│           ├── pages/         # Home, Investors, Workflows, Agent Console (unified Analyst+Peter), Campaigns, Architecture
+│           ├── pages/         # Home, Investors, Skillflows, Agent Console (unified Analyst+Peter), Campaigns, Architecture
 │           ├── components/    # Layout, chat interface, UI components
 │           └── hooks/         # SSE chat hook
 ├── lib/
@@ -92,7 +92,7 @@ workspace/
 ## Database Schema
 
 Three tables:
-- **investors**: VC/PE firm records with partner info, thesis, fit scores, research/outreach status. Enhanced with: geography, checkSizeMin/Max (in millions), stageFocus, fundSize, source, enrichmentStatus (pending/partial/complete), lastResearchedAt
+- **investors**: VC/PE firm records with partner info, thesis, fit scores, research/outreach status. Enhanced with: geography, checkSizeMin/Max (in millions), stageFocus, fundSize, source, enrichmentStatus (pending/partial/complete), lastResearchedAt. CSV bulk upload via POST /investors/bulk-upload supports flexible column mapping (handles various CSV formats including Lyzr master database format with columns like "VC / Fund Name", "Key Partner(s)", "AI/Enterprise Thesis", "Lyzr Fit Score (1-10)" etc.). Fit scores on 1-10 scale auto-convert to 0-100. Priority tiers like "🔴 HIGH" auto-parse to tier numbers.
 - **emails**: Email drafts and tracking (type, subject, body, status, timestamps). Drafts editable via PUT /emails/:emailId. All sends guardrailed to vidur@lyzr.ai during demo phase.
 - **agent_log**: Agent activity log for both agents
 

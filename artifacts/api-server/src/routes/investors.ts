@@ -86,11 +86,21 @@ function parseCSV(text: string): Record<string, string>[] {
     return fields;
   };
 
-  const headers = parseRow(lines[0]).map(h =>
+  let headerIdx = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const cols = parseRow(lines[i]);
+    const nonEmpty = cols.filter(c => c.trim()).length;
+    if (nonEmpty >= 3) {
+      headerIdx = i;
+      break;
+    }
+  }
+
+  const headers = parseRow(lines[headerIdx]).map(h =>
     h.replace(/^["']|["']$/g, "").trim().toLowerCase().replace(/\s+/g, "_")
   );
 
-  return lines.slice(1).map(line => {
+  return lines.slice(headerIdx + 1).map(line => {
     const values = parseRow(line);
     const row: Record<string, string> = {};
     headers.forEach((h, i) => {
@@ -105,14 +115,18 @@ const CSV_FIELD_MAP: Record<string, string> = {
   firm: "firmName",
   company: "firmName",
   vc_firm: "firmName",
+  "vc_/_fund_name": "firmName",
   firm_type: "firmType",
   type: "firmType",
+  category: "firmType",
   firm_tier: "firmTier",
   tier: "firmTier",
+  priority_tier: "firmTier",
   partner_name: "partnerName",
   partner: "partnerName",
   contact: "partnerName",
   name: "partnerName",
+  "key_partner(s)": "partnerName",
   partner_title: "partnerTitle",
   title: "partnerTitle",
   role: "partnerTitle",
@@ -123,8 +137,10 @@ const CSV_FIELD_MAP: Record<string, string> = {
   linkedin_url: "partnerLinkedin",
   partner_twitter: "partnerTwitter",
   twitter: "partnerTwitter",
+  social_handles: "partnerTwitter",
   investment_thesis: "investmentThesis",
   thesis: "investmentThesis",
+  "ai/enterprise_thesis": "investmentThesis",
   focus_areas: "focusAreas",
   focus: "focusAreas",
   sectors: "focusAreas",
@@ -137,9 +153,18 @@ const CSV_FIELD_MAP: Record<string, string> = {
   min_check: "checkSizeMin",
   check_size_max: "checkSizeMax",
   max_check: "checkSizeMax",
+  typical_check: "checkSize",
+  "typical_check_(series_b)": "checkSize",
   fund_size: "fundSize",
+  "aum_/_fund_size": "fundSize",
   portfolio_companies: "portfolioCompanies",
   portfolio: "portfolioCompanies",
+  notable_ai_portfolio: "portfolioCompanies",
+  lyzr_fit_score: "lyzrFitScore",
+  "lyzr_fit_score_(1-10)": "lyzrFitScore",
+  fit_score: "lyzrFitScore",
+  lyzr_pitch_angle: "fitRationale",
+  fit_rationale: "fitRationale",
 };
 
 router.post("/investors/bulk-upload", upload.single("file"), async (req, res): Promise<void> => {
@@ -176,10 +201,38 @@ router.post("/investors/bulk-upload", upload.single("file"), async (req, res): P
         continue;
       }
 
-      if (mapped.firmTier) mapped.firmTier = parseInt(mapped.firmTier) || 2;
+      if (mapped.firmTier) {
+        const tierStr = String(mapped.firmTier).toLowerCase();
+        if (tierStr.includes("high") || tierStr.includes("🔴")) mapped.firmTier = 1;
+        else if (tierStr.includes("medium") || tierStr.includes("🟡")) mapped.firmTier = 2;
+        else if (tierStr.includes("low") || tierStr.includes("🟢")) mapped.firmTier = 3;
+        else mapped.firmTier = parseInt(mapped.firmTier) || 2;
+      }
+
+      if (mapped.lyzrFitScore) {
+        let score = parseFloat(mapped.lyzrFitScore) || 0;
+        if (score <= 10) score = score * 10;
+        mapped.lyzrFitScore = Math.round(score);
+      }
+
+      if (mapped.checkSize && !mapped.checkSizeMin) {
+        const checkMatch = String(mapped.checkSize).match(/\$?([\d.]+)[–\-−]+([\d.]+)/);
+        if (checkMatch) {
+          mapped.checkSizeMin = parseFloat(checkMatch[1]);
+          mapped.checkSizeMax = parseFloat(checkMatch[2]);
+        }
+        delete mapped.checkSize;
+      }
+
       if (mapped.checkSizeMin) mapped.checkSizeMin = parseFloat(mapped.checkSizeMin) || null;
       if (mapped.checkSizeMax) mapped.checkSizeMax = parseFloat(mapped.checkSizeMax) || null;
 
+      if (mapped.firmType) {
+        const ft = String(mapped.firmType).toLowerCase();
+        if (ft.includes("cvc") || ft.includes("corporate")) mapped.firmType = "cvc";
+        else if (ft.includes("growth")) mapped.firmType = "growth";
+        else mapped.firmType = "vc";
+      }
       if (!mapped.firmType) mapped.firmType = "vc";
 
       try {
@@ -200,6 +253,8 @@ router.post("/investors/bulk-upload", upload.single("file"), async (req, res): P
           checkSizeMax: mapped.checkSizeMax || null,
           fundSize: mapped.fundSize || null,
           portfolioCompanies: mapped.portfolioCompanies || null,
+          lyzrFitScore: mapped.lyzrFitScore || null,
+          fitRationale: mapped.fitRationale || null,
           source: "csv_upload",
           enrichmentStatus: "pending",
           researchStatus: "pending",
