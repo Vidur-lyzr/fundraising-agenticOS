@@ -1,8 +1,9 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { useListInvestors } from "@workspace/api-client-react";
-import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2 } from "lucide-react";
+import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2, Upload, FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import { useQueryClient } from "@tanstack/react-query";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -190,8 +191,18 @@ function FactRow({ label, value, full }: { label: string; value: any; full?: boo
   );
 }
 
+interface UploadResult {
+  totalRows: number;
+  created: number;
+  skipped: number;
+  errors: string[];
+  detectedColumns: string[];
+  mappedColumns: string[];
+}
+
 export default function Investors() {
   const { data: investors, isLoading } = useListInvestors();
+  const queryClient = useQueryClient();
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [nlQuery, setNlQuery] = useState("");
@@ -200,6 +211,11 @@ export default function Investors() {
   const [stats, setStats] = useState<InvestorStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [factsModal, setFactsModal] = useState<any | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     fetch(`${API_BASE}/investors/stats/summary`)
@@ -208,6 +224,45 @@ export default function Investors() {
       .catch(() => {})
       .finally(() => setStatsLoading(false));
   }, []);
+
+  const handleCSVUpload = async (file: File) => {
+    if (!file.name.endsWith(".csv")) {
+      alert("Please upload a .csv file");
+      return;
+    }
+    setUploading(true);
+    setUploadResult(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`${API_BASE}/investors/bulk-upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUploadResult(data);
+        queryClient.invalidateQueries({ queryKey: ["/api/investors"] });
+        fetch(`${API_BASE}/investors/stats/summary`)
+          .then(r => r.json())
+          .then(setStats)
+          .catch(() => {});
+      } else {
+        setUploadResult({ totalRows: 0, created: 0, skipped: 0, errors: [data.error || "Upload failed"], detectedColumns: [], mappedColumns: [] });
+      }
+    } catch (err: any) {
+      setUploadResult({ totalRows: 0, created: 0, skipped: 0, errors: [err.message || "Upload failed"], detectedColumns: [], mappedColumns: [] });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file) handleCSVUpload(file);
+  };
 
   const handleNLSearch = useCallback(async () => {
     if (!nlQuery.trim()) return;
@@ -241,10 +296,171 @@ export default function Investors() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Investor Database</h1>
-        <p className="text-muted-foreground mt-1">Global VC intelligence — research, enrich, and track.</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Investor Database</h1>
+          <p className="text-muted-foreground mt-1">Global VC intelligence — research, enrich, and track.</p>
+        </div>
+        <button
+          onClick={() => { setShowUpload(true); setUploadResult(null); }}
+          className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-medium transition-colors shadow-sm"
+        >
+          <Upload className="w-4 h-4" />
+          Upload CSV
+        </button>
       </div>
+
+      <AnimatePresence>
+        {showUpload && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+            onClick={() => setShowUpload(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg mx-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-5 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="w-5 h-5 text-primary" />
+                  <h3 className="font-serif font-semibold text-foreground text-lg">Bulk Import Investors</h3>
+                </div>
+                <button onClick={() => setShowUpload(false)} className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {!uploadResult ? (
+                  <>
+                    <div
+                      className={cn(
+                        "border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer",
+                        dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                      )}
+                      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                      onDragLeave={() => setDragOver(false)}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".csv"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleCSVUpload(file);
+                        }}
+                      />
+                      {uploading ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                          <p className="text-sm font-medium text-foreground">Processing CSV...</p>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center gap-2">
+                          <Upload className="w-8 h-8 text-muted-foreground/40" />
+                          <p className="text-sm font-medium text-foreground">Drop your CSV file here</p>
+                          <p className="text-xs text-muted-foreground">or click to browse</p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-secondary/30 rounded-lg p-3 border border-border">
+                      <p className="text-xs font-semibold text-foreground mb-2">Supported CSV columns:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {["firm_name*", "partner_name*", "email", "title", "tier", "geography", "stage", "focus_areas", "thesis", "linkedin", "check_size_min", "check_size_max", "fund_size", "portfolio"].map(col => (
+                          <span key={col} className={cn(
+                            "text-[10px] px-1.5 py-0.5 rounded font-mono",
+                            col.endsWith("*") ? "bg-primary/10 text-primary border border-primary/20 font-semibold" : "bg-secondary text-muted-foreground border border-border"
+                          )}>
+                            {col}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-2">* Required fields. Column names are flexible (e.g. "company" or "vc_firm" also work for firm_name).</p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-4">
+                    <div className={cn(
+                      "rounded-lg p-4 border flex items-start gap-3",
+                      uploadResult.created > 0 ? "bg-green-50 border-green-200" : "bg-red-50 border-red-200"
+                    )}>
+                      {uploadResult.created > 0 ? (
+                        <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                      )}
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {uploadResult.created > 0
+                            ? `Successfully imported ${uploadResult.created} investor${uploadResult.created === 1 ? "" : "s"}`
+                            : "No investors were imported"}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {uploadResult.totalRows} rows processed, {uploadResult.skipped} skipped
+                        </p>
+                      </div>
+                    </div>
+
+                    {uploadResult.detectedColumns.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground mb-1.5">Detected columns:</p>
+                        <div className="flex flex-wrap gap-1">
+                          {uploadResult.detectedColumns.map(col => (
+                            <span key={col} className={cn(
+                              "text-[10px] px-1.5 py-0.5 rounded font-mono border",
+                              uploadResult.mappedColumns.includes(col)
+                                ? "bg-green-50 text-green-700 border-green-200"
+                                : "bg-secondary text-muted-foreground border-border"
+                            )}>
+                              {col} {uploadResult.mappedColumns.includes(col) ? "✓" : ""}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {uploadResult.errors.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-red-700 mb-1.5">Errors ({uploadResult.errors.length}):</p>
+                        <div className="max-h-32 overflow-y-auto bg-red-50 border border-red-200 rounded-lg p-2 space-y-1">
+                          {uploadResult.errors.map((err, i) => (
+                            <p key={i} className="text-[11px] text-red-700 font-mono">{err}</p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setUploadResult(null)}
+                        className="flex-1 px-4 py-2 border border-border rounded-lg text-sm font-medium text-foreground hover:bg-secondary transition-colors"
+                      >
+                        Upload Another
+                      </button>
+                      <button
+                        onClick={() => setShowUpload(false)}
+                        className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-medium transition-colors"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {!statsLoading && stats && (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">

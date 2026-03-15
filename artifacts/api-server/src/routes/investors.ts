@@ -2,8 +2,10 @@ import { Router, type IRouter } from "express";
 import { db, investorsTable } from "@workspace/db";
 import { eq, desc, sql, ilike, and, gte, lte, or } from "drizzle-orm";
 import Anthropic from "@anthropic-ai/sdk";
+import multer from "multer";
 
 const router: IRouter = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 router.get("/investors/stats/summary", async (_req, res): Promise<void> => {
   const [totals] = await db.select({
@@ -56,6 +58,174 @@ router.get("/investors/stats/summary", async (_req, res): Promise<void> => {
   });
 });
 
+function parseCSV(text: string): Record<string, string>[] {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return [];
+
+  const parseRow = (line: string): string[] => {
+    const fields: string[] = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        fields.push(current.trim());
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    fields.push(current.trim());
+    return fields;
+  };
+
+  const headers = parseRow(lines[0]).map(h =>
+    h.replace(/^["']|["']$/g, "").trim().toLowerCase().replace(/\s+/g, "_")
+  );
+
+  return lines.slice(1).map(line => {
+    const values = parseRow(line);
+    const row: Record<string, string> = {};
+    headers.forEach((h, i) => {
+      row[h] = values[i] || "";
+    });
+    return row;
+  });
+}
+
+const CSV_FIELD_MAP: Record<string, string> = {
+  firm_name: "firmName",
+  firm: "firmName",
+  company: "firmName",
+  vc_firm: "firmName",
+  firm_type: "firmType",
+  type: "firmType",
+  firm_tier: "firmTier",
+  tier: "firmTier",
+  partner_name: "partnerName",
+  partner: "partnerName",
+  contact: "partnerName",
+  name: "partnerName",
+  partner_title: "partnerTitle",
+  title: "partnerTitle",
+  role: "partnerTitle",
+  partner_email: "partnerEmail",
+  email: "partnerEmail",
+  partner_linkedin: "partnerLinkedin",
+  linkedin: "partnerLinkedin",
+  linkedin_url: "partnerLinkedin",
+  partner_twitter: "partnerTwitter",
+  twitter: "partnerTwitter",
+  investment_thesis: "investmentThesis",
+  thesis: "investmentThesis",
+  focus_areas: "focusAreas",
+  focus: "focusAreas",
+  sectors: "focusAreas",
+  geography: "geography",
+  location: "geography",
+  region: "geography",
+  stage_focus: "stageFocus",
+  stage: "stageFocus",
+  check_size_min: "checkSizeMin",
+  min_check: "checkSizeMin",
+  check_size_max: "checkSizeMax",
+  max_check: "checkSizeMax",
+  fund_size: "fundSize",
+  portfolio_companies: "portfolioCompanies",
+  portfolio: "portfolioCompanies",
+};
+
+router.post("/investors/bulk-upload", upload.single("file"), async (req, res): Promise<void> => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: "No file uploaded" });
+      return;
+    }
+
+    const text = req.file.buffer.toString("utf-8");
+    const rows = parseCSV(text);
+
+    if (rows.length === 0) {
+      res.status(400).json({ error: "CSV file is empty or has no data rows" });
+      return;
+    }
+
+    const results = { created: 0, skipped: 0, errors: [] as string[] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const mapped: Record<string, any> = {};
+
+      for (const [csvCol, value] of Object.entries(row)) {
+        const dbField = CSV_FIELD_MAP[csvCol];
+        if (dbField && value) {
+          mapped[dbField] = value;
+        }
+      }
+
+      if (!mapped.firmName || !mapped.partnerName) {
+        results.errors.push(`Row ${i + 2}: Missing required field (firm_name or partner_name)`);
+        results.skipped++;
+        continue;
+      }
+
+      if (mapped.firmTier) mapped.firmTier = parseInt(mapped.firmTier) || 2;
+      if (mapped.checkSizeMin) mapped.checkSizeMin = parseFloat(mapped.checkSizeMin) || null;
+      if (mapped.checkSizeMax) mapped.checkSizeMax = parseFloat(mapped.checkSizeMax) || null;
+
+      if (!mapped.firmType) mapped.firmType = "vc";
+
+      try {
+        await db.insert(investorsTable).values({
+          firmName: mapped.firmName,
+          firmType: mapped.firmType || "vc",
+          firmTier: mapped.firmTier || 2,
+          partnerName: mapped.partnerName,
+          partnerTitle: mapped.partnerTitle || null,
+          partnerEmail: mapped.partnerEmail || null,
+          partnerLinkedin: mapped.partnerLinkedin || null,
+          partnerTwitter: mapped.partnerTwitter || null,
+          investmentThesis: mapped.investmentThesis || null,
+          focusAreas: mapped.focusAreas || null,
+          geography: mapped.geography || null,
+          stageFocus: mapped.stageFocus || null,
+          checkSizeMin: mapped.checkSizeMin || null,
+          checkSizeMax: mapped.checkSizeMax || null,
+          fundSize: mapped.fundSize || null,
+          portfolioCompanies: mapped.portfolioCompanies || null,
+          source: "csv_upload",
+          enrichmentStatus: "pending",
+          researchStatus: "pending",
+          outreachStatus: "not_started",
+        });
+        results.created++;
+      } catch (err: any) {
+        results.errors.push(`Row ${i + 2}: ${err.message?.slice(0, 100)}`);
+        results.skipped++;
+      }
+    }
+
+    res.json({
+      totalRows: rows.length,
+      created: results.created,
+      skipped: results.skipped,
+      errors: results.errors.slice(0, 20),
+      detectedColumns: Object.keys(rows[0] || {}),
+      mappedColumns: Object.keys(rows[0] || {}).filter(k => CSV_FIELD_MAP[k]),
+    });
+  } catch (err: any) {
+    console.error("[CSV upload error]", err);
+    res.status(500).json({ error: "Failed to process CSV", details: err.message });
+  }
+});
+
 interface FilterCondition {
   field: string;
   operator: "eq" | "neq" | "gte" | "lte" | "like" | "in";
@@ -68,7 +238,7 @@ interface ParsedFilters {
   description: string;
 }
 
-const ALLOWED_FIELDS: Record<string, typeof investorsTable.firmName> = {
+const ALLOWED_FIELDS: Record<string, any> = {
   firm_name: investorsTable.firmName,
   firm_type: investorsTable.firmType,
   firm_tier: investorsTable.firmTier as any,
