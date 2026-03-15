@@ -129,15 +129,15 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <CompactMetric title="VCs Tracked" value={statsLoading ? "—" : stats?.totalInvestors || 0} sub={enrichment ? `${enrichment.complete} enriched` : undefined} />
-        <CompactMetric title="Researched" value={statsLoading ? "—" : stats?.researchedCount || 0} sub={statsLoading ? undefined : `of ${stats?.totalInvestors || 0}`} />
-        <CompactMetric title="Emails Sent" value={statsLoading ? "—" : stats?.emailsSent || 0} sub={`${statsLoading ? 0 : stats?.emailsOpened || 0} opened`} />
-        <CompactMetric title="Meetings" value={statsLoading ? "—" : stats?.meetingsScheduled || 0} sub="Scheduled" accent />
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <CompactMetric title="VCs Tracked" value={statsLoading ? "—" : stats?.totalInvestors || 0} sub={enrichment ? `${enrichment.complete} enriched` : undefined} />
+            <CompactMetric title="Researched" value={statsLoading ? "—" : stats?.researchedCount || 0} sub={statsLoading ? undefined : `of ${stats?.totalInvestors || 0}`} />
+            <CompactMetric title="Emails Sent" value={statsLoading ? "—" : stats?.emailsSent || 0} sub={`${statsLoading ? 0 : stats?.emailsOpened || 0} opened`} />
+            <CompactMetric title="Meetings" value={statsLoading ? "—" : stats?.meetingsScheduled || 0} sub="Scheduled" accent />
+          </div>
+
           <div className="grid grid-cols-1 gap-2">
             <Link href="/investors" className="block glass rounded-lg p-3 hover:border-primary/20 transition-all group">
               <div className="flex items-center gap-2">
