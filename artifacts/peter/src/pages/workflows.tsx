@@ -208,28 +208,6 @@ export default function Workflows() {
           return (
             <div key={schedule.id} className="glass rounded-xl overflow-hidden">
               <div className="p-5 flex items-start gap-4">
-                <div className="flex flex-col items-center gap-1 shrink-0 mt-0.5">
-                  <button
-                    onClick={() => toggleSchedule(schedule.id, !schedule.enabled)}
-                    disabled={isToggling}
-                    className={cn(
-                      "relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30",
-                      schedule.enabled ? "bg-success" : "bg-border"
-                    )}
-                  >
-                    <span className={cn(
-                      "absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200",
-                      schedule.enabled ? "translate-x-5" : "translate-x-0"
-                    )} />
-                  </button>
-                  <span className={cn(
-                    "text-[9px] font-semibold uppercase tracking-wider",
-                    schedule.enabled ? "text-success" : "text-muted-foreground"
-                  )}>
-                    {schedule.enabled ? "On" : "Off"}
-                  </span>
-                </div>
-
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <Workflow className="w-4 h-4 text-primary" />
@@ -278,7 +256,7 @@ export default function Workflows() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => runNow(schedule)}
                     disabled={isRunning}
@@ -292,6 +270,29 @@ export default function Workflows() {
                     {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
                     {isRunning ? "Running..." : "Run Now"}
                   </button>
+
+                  <div className="flex flex-col items-center gap-0.5">
+                    <button
+                      onClick={() => toggleSchedule(schedule.id, !schedule.enabled)}
+                      disabled={isToggling}
+                      className={cn(
+                        "relative w-10 h-[22px] rounded-full transition-colors duration-200 focus:outline-none",
+                        schedule.enabled ? "bg-success" : "bg-border"
+                      )}
+                    >
+                      <span className={cn(
+                        "absolute top-[2px] left-[2px] w-[18px] h-[18px] rounded-full bg-white shadow-sm transition-transform duration-200",
+                        schedule.enabled ? "translate-x-[18px]" : "translate-x-0"
+                      )} />
+                    </button>
+                    <span className={cn(
+                      "text-[8px] font-semibold uppercase tracking-wider",
+                      schedule.enabled ? "text-success" : "text-muted-foreground/60"
+                    )}>
+                      {schedule.enabled ? "Auto" : "Off"}
+                    </span>
+                  </div>
+
                   <button
                     onClick={() => setExpandedId(isExpanded ? null : schedule.id)}
                     className="p-2 rounded-lg hover:bg-secondary text-muted-foreground transition-colors"

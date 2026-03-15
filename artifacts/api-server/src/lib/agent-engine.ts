@@ -45,6 +45,24 @@ export async function* streamAgentChat(
 
   let fullResponse = "";
   let lastToolName = "";
+  let stepCount = 0;
+
+  const TOOL_LABELS: Record<string, { action: string; category: string }> = {
+    "read-database": { action: "Reading investor database", category: "database" },
+    "populate-database": { action: "Writing to investor database", category: "database" },
+    "research-vc-firm": { action: "Researching VC firm", category: "research" },
+    "score-fit": { action: "Scoring investor fit", category: "analysis" },
+    "build-investment-memo": { action: "Building investment memo", category: "analysis" },
+    "craft-opening-email": { action: "Drafting opening email", category: "writing" },
+    "craft-followup": { action: "Drafting follow-up email", category: "writing" },
+    "send-email": { action: "Sending email", category: "action" },
+    "web-search": { action: "Searching the web", category: "research" },
+    "scrape-url": { action: "Reading webpage content", category: "research" },
+    "firecrawl-search": { action: "Deep web search", category: "research" },
+    "firecrawl-scrape": { action: "Scraping webpage data", category: "research" },
+  };
+
+  yield { type: "thinking", step: ++stepCount, action: "Analyzing your request", category: "thinking" };
 
   try {
     for await (const msg of query({
@@ -66,7 +84,24 @@ export async function* streamAgentChat(
         }
         case "tool_use": {
           lastToolName = (msg as any).toolName || "";
-          yield { type: "tool_use", name: lastToolName, input: (msg as any).args };
+          const toolLabel = TOOL_LABELS[lastToolName] || { action: `Using ${lastToolName.replace(/-/g, " ")}`, category: "action" };
+          const toolArgs = (msg as any).args || {};
+
+          let detail = "";
+          if (toolArgs.firm_name || toolArgs.firmName) detail = toolArgs.firm_name || toolArgs.firmName;
+          else if (toolArgs.query) detail = toolArgs.query;
+          else if (toolArgs.url) detail = toolArgs.url;
+          else if (toolArgs.partner_name || toolArgs.partnerName) detail = toolArgs.partner_name || toolArgs.partnerName;
+
+          yield {
+            type: "thinking",
+            step: ++stepCount,
+            action: toolLabel.action,
+            category: toolLabel.category,
+            detail: detail || undefined,
+            tool: lastToolName,
+          };
+          yield { type: "tool_use", name: lastToolName, input: toolArgs };
           break;
         }
         case "tool_result": {
@@ -80,6 +115,12 @@ export async function* streamAgentChat(
             details: toolContent.substring(0, 500),
           });
 
+          yield {
+            type: "thinking",
+            step: ++stepCount,
+            action: `Completed: ${(TOOL_LABELS[lastToolName]?.action || lastToolName).toLowerCase()}`,
+            category: "done",
+          };
           yield { type: "tool_result", name: lastToolName, result: toolContent.substring(0, 2000) };
           break;
         }
@@ -99,6 +140,8 @@ export async function* streamAgentChat(
     const errMsg = err instanceof Error ? err.message : String(err);
     yield { type: "error", message: errMsg };
   }
+
+  yield { type: "thinking", step: ++stepCount, action: "Composing response", category: "done" };
 
   await db.insert(agentLogTable).values({
     agent: agentName,

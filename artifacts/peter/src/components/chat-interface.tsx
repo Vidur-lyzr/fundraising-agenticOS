@@ -1,8 +1,8 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Send, Bot, User, Wrench, Loader2, StopCircle, RefreshCcw } from "lucide-react";
-import { useSseChat } from "@/hooks/use-sse-chat";
+import { Send, Bot, Wrench, Loader2, StopCircle, RefreshCcw, Brain, Search, Database, FileText, CheckCircle2, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
+import { useSseChat, type ThinkingStep } from "@/hooks/use-sse-chat";
 import { cn } from "@/lib/utils";
 
 interface ChatInterfaceProps {
@@ -10,6 +10,70 @@ interface ChatInterfaceProps {
   agentName: string;
   description: string;
   starters: string[];
+}
+
+const CATEGORY_CONFIG: Record<string, { icon: typeof Brain; color: string; bg: string }> = {
+  thinking: { icon: Brain, color: "text-primary", bg: "bg-primary/10" },
+  research: { icon: Search, color: "text-blue-600", bg: "bg-blue-50" },
+  database: { icon: Database, color: "text-emerald-600", bg: "bg-emerald-50" },
+  analysis: { icon: Lightbulb, color: "text-amber-600", bg: "bg-amber-50" },
+  writing: { icon: FileText, color: "text-violet-600", bg: "bg-violet-50" },
+  action: { icon: Wrench, color: "text-primary", bg: "bg-primary/10" },
+  done: { icon: CheckCircle2, color: "text-success", bg: "bg-success/10" },
+};
+
+function ThinkingTimeline({ steps, isActive }: { steps: ThinkingStep[]; isActive: boolean }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  if (steps.length === 0) return null;
+
+  const visibleSteps = collapsed ? steps.slice(-1) : steps;
+  const hasMore = collapsed && steps.length > 1;
+
+  return (
+    <div className="mb-3">
+      <button
+        onClick={() => setCollapsed(!collapsed)}
+        className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground mb-1.5 transition-colors"
+      >
+        {collapsed ? <ChevronDown className="w-2.5 h-2.5" /> : <ChevronUp className="w-2.5 h-2.5" />}
+        {collapsed ? `${steps.length} steps (click to expand)` : `${steps.length} steps`}
+      </button>
+
+      <div className="space-y-1">
+        {hasMore && (
+          <div className="text-[10px] text-muted-foreground/40 pl-6 py-0.5">
+            ... {steps.length - 1} earlier steps
+          </div>
+        )}
+        {visibleSteps.map((step, i) => {
+          const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
+          const StepIcon = config.icon;
+          const isLast = i === visibleSteps.length - 1 && isActive;
+
+          return (
+            <div key={step.step} className="flex items-start gap-2 group">
+              <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
+                {isLast ? (
+                  <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
+                ) : (
+                  <StepIcon className={cn("w-3 h-3", config.color)} />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <span className="text-xs text-foreground/80">{step.action}</span>
+                {step.detail && (
+                  <span className="text-[10px] text-muted-foreground ml-1.5 font-mono truncate">
+                    — {step.detail}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function ChatInterface({ endpointUrl, agentName, description, starters }: ChatInterfaceProps) {
@@ -99,21 +163,11 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "bg-card border border-border text-foreground"
               )}>
-                {msg.tools && msg.tools.length > 0 && (
-                  <div className="mb-4 space-y-2">
-                    {msg.tools.map((tool, i) => (
-                      <div key={i} className="flex flex-col gap-1 text-xs font-mono bg-secondary rounded-lg p-3 border border-border">
-                        <div className="flex items-center gap-2 text-primary">
-                          <Wrench className="w-3 h-3" />
-                          <span>Using tool: {tool.name}</span>
-                          {!tool.result && <Loader2 className="w-3 h-3 animate-spin ml-auto text-muted-foreground" />}
-                        </div>
-                        <div className="text-muted-foreground line-clamp-1 truncate opacity-70">
-                          &gt; {tool.input}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                {msg.role === "assistant" && msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
+                  <ThinkingTimeline
+                    steps={msg.thinkingSteps}
+                    isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
+                  />
                 )}
 
                 <div className={cn(
@@ -130,6 +184,14 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
             </div>
           ))
         )}
+
+        {isStreaming && messages.length > 0 && !messages[messages.length - 1]?.content && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground pl-12">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            <span>Agent is working...</span>
+          </div>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
 
@@ -160,7 +222,7 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
           )}
         </form>
         <div className="text-center mt-2">
-           <span className="text-[10px] text-muted-foreground/50 font-mono">Model: anthropic:claude-sonnet-4-20250514</span>
+           <span className="text-[10px] text-muted-foreground/50 font-mono">Model: claude-sonnet-4</span>
         </div>
       </div>
     </div>

@@ -38,10 +38,10 @@ function FitGauge({ label, value, max, color }: { label: string; value: number; 
   const totalSweep = 270;
   const valueAngle = totalSweep * pct;
 
-  const r = 40;
-  const cx = 55;
-  const cy = 55;
-  const strokeW = 8;
+  const r = 32;
+  const cx = 42;
+  const cy = 42;
+  const strokeW = 7;
 
   const toRad = (d: number) => (d * Math.PI) / 180;
   const polarToCart = (angleDeg: number, radius: number) => ({
@@ -62,46 +62,40 @@ function FitGauge({ label, value, max, color }: { label: string; value: number; 
   }
 
   const needleAngle = startAngle + valueAngle;
-  const needleLen = r - 10;
+  const needleLen = r - 8;
   const needlePt = polarToCart(needleAngle, needleLen);
 
-  const colorMap: Record<string, string> = {
-    emerald: "#059669",
-    blue: "#2563eb",
-    amber: "#d97706",
-    violet: "#7c3aed",
+  const brownShades: Record<string, string> = {
+    emerald: "#6B5B4A",
+    blue: "#8B7355",
+    amber: "#A0845C",
+    violet: "#5C4A3A",
   };
-  const fillColor = colorMap[color] || colorMap.emerald;
+  const fillColor = brownShades[color] || "#8B7355";
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
-    <div className="flex flex-col items-center w-[130px] relative">
-      <svg viewBox="0 0 110 75" className="w-full" overflow="visible">
-        <path d={bgArc} fill="none" stroke="#e5e2dc" strokeWidth={strokeW} strokeLinecap="round" />
+    <div className="flex flex-col items-center relative" style={{ width: 120 }}>
+      <svg viewBox="0 0 84 56" width="100" height="67">
+        <path d={bgArc} fill="none" stroke="#E8DBC8" strokeWidth={strokeW} strokeLinecap="round" />
         {valArc && (
           <path d={valArc} fill="none" stroke={fillColor} strokeWidth={strokeW} strokeLinecap="round" />
         )}
-        <line
-          x1={cx}
-          y1={cy}
-          x2={needlePt.x}
-          y2={needlePt.y}
-          stroke={fillColor}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-        <circle cx={cx} cy={cy} r="4" fill={fillColor} />
-        <circle cx={cx} cy={cy} r="2" fill="white" />
-        <text x={cx} y={cy + 16} textAnchor="middle" fontSize="12" fontWeight="700" fontFamily="monospace" fill="#3c2a14">{value}</text>
-        <text x={cx} y={cy + 25} textAnchor="middle" fontSize="8" fill="#9c8b7a">/ {max}</text>
+        <line x1={cx} y1={cy} x2={needlePt.x} y2={needlePt.y} stroke={fillColor} strokeWidth="2" strokeLinecap="round" />
+        <circle cx={cx} cy={cy} r="3" fill={fillColor} />
+        <circle cx={cx} cy={cy} r="1.5" fill="white" />
       </svg>
-      <div className="flex items-center gap-1 mt-1">
+      <div className="flex items-center gap-0.5 -mt-1">
+        <span className="text-sm font-bold font-mono text-foreground">{value}</span>
+        <span className="text-[10px] text-muted-foreground/60 font-mono">/{max}</span>
+      </div>
+      <div className="flex items-center gap-1 mt-0.5">
         <span className="text-[10px] text-muted-foreground font-medium text-center leading-tight">{label}</span>
         <button
           onClick={(e) => { e.stopPropagation(); setShowTooltip(!showTooltip); }}
-          className="text-muted-foreground/40 hover:text-primary transition-colors"
+          className="text-muted-foreground/40 hover:text-primary transition-colors shrink-0"
         >
-          <HelpCircle className="w-3 h-3" />
+          <HelpCircle className="w-2.5 h-2.5" />
         </button>
       </div>
       {showTooltip && (

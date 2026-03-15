@@ -2,8 +2,6 @@ import { Link, useLocation } from "wouter";
 import {
   Home,
   Database,
-  Search,
-  Mail,
   Send,
   Code2,
   Terminal,
@@ -20,8 +18,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/", label: "Home", icon: Home },
     { href: "/investors", label: "Investor Database", icon: Database },
     { href: "/workflows", label: "Workflows", icon: Workflow },
-    { href: "/analyst", label: "Analyst Console", icon: Search },
-    { href: "/peter", label: "Peter Console", icon: Mail },
+    { href: "/analyst", label: "Agent Console", icon: Terminal },
     { href: "/campaigns", label: "Campaigns", icon: Send },
   ];
 

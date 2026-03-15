@@ -1,6 +1,14 @@
 import { useState, useRef, useEffect } from "react";
 import { generateId } from "@/lib/utils";
 
+export type ThinkingStep = {
+  step: number;
+  action: string;
+  category: string;
+  detail?: string;
+  tool?: string;
+};
+
 export type ToolUse = {
   name: string;
   input: string;
@@ -12,6 +20,7 @@ export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   tools?: ToolUse[];
+  thinkingSteps?: ThinkingStep[];
 };
 
 export function useSseChat(endpointUrl: string) {
@@ -42,7 +51,7 @@ export function useSseChat(endpointUrl: string) {
     setMessages((prev) => [
       ...prev,
       { id: userMessageId, role: "user", content: text },
-      { id: assistantMessageId, role: "assistant", content: "", tools: [] },
+      { id: assistantMessageId, role: "assistant", content: "", tools: [], thinkingSteps: [] },
     ]);
 
     abortControllerRef.current = new AbortController();
@@ -65,6 +74,7 @@ export function useSseChat(endpointUrl: string) {
       if (reader) {
         let currentContent = "";
         let currentTools: ToolUse[] = [];
+        let currentThinking: ThinkingStep[] = [];
 
         while (true) {
           const { done, value } = await reader.read();
@@ -80,6 +90,14 @@ export function useSseChat(endpointUrl: string) {
                 
                 if (data.type === "delta" && data.delta) {
                   currentContent += data.delta;
+                } else if (data.type === "thinking") {
+                  currentThinking = [...currentThinking, {
+                    step: data.step,
+                    action: data.action,
+                    category: data.category,
+                    detail: data.detail,
+                    tool: data.tool,
+                  }];
                 } else if (data.type === "tool_use") {
                   currentTools = [...currentTools, { name: data.name, input: JSON.stringify(data.input) }];
                 } else if (data.type === "tool_result") {
@@ -93,12 +111,11 @@ export function useSseChat(endpointUrl: string) {
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === assistantMessageId
-                      ? { ...msg, content: currentContent, tools: [...currentTools] }
+                      ? { ...msg, content: currentContent, tools: [...currentTools], thinkingSteps: [...currentThinking] }
                       : msg
                   )
                 );
               } catch (e) {
-                // Ignore partial JSON parse errors within a chunk stream
               }
             }
           }
