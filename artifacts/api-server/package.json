@@ -16,7 +16,7 @@
     "cors": "^2",
     "drizzle-orm": "catalog:",
     "express": "^5",
-    "gitclaw": "0.3.1"
+    "gitclaw": "1.1.0"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
