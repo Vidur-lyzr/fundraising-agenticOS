@@ -2,6 +2,26 @@ import { query } from "gitclaw";
 import type { GCMessage } from "gitclaw";
 import { db, agentLogTable } from "@workspace/db";
 import path from "path";
+import { fileURLToPath } from "url";
+
+const gcPath = path.dirname(fileURLToPath(import.meta.resolve("gitclaw")));
+
+const { startScheduler: _startScheduler, reloadSchedules: _reloadSchedules } =
+  await import(path.join(gcPath, "schedule-runner.js"));
+const { discoverSchedules: _discoverSchedules, updateScheduleMeta: _updateScheduleMeta } =
+  await import(path.join(gcPath, "schedules.js"));
+
+type ScheduleDefinition = {
+  id: string;
+  prompt: string;
+  cron: string;
+  mode: "repeat" | "once";
+  runAt?: string;
+  enabled: boolean;
+  createdAt: string;
+  lastRunAt?: string;
+  lastResult?: string;
+};
 
 function getAgentDir(agentName: string): string {
   const workspaceRoot = path.resolve(process.cwd(), "..", "..");
@@ -86,3 +106,71 @@ export async function* streamAgentChat(
 
   yield { type: "done" };
 }
+
+async function runAgentPrompt(prompt: string): Promise<string> {
+  let result = "";
+  for await (const msg of streamAgentChat("analyst", prompt)) {
+    if (msg.type === "delta" && typeof msg.delta === "string") {
+      result += msg.delta;
+    }
+  }
+  return result;
+}
+
+let schedulerRunning = false;
+
+export async function initScheduler(): Promise<void> {
+  if (schedulerRunning) return;
+  const agentDir = getAgentDir("analyst");
+  try {
+    await _startScheduler({
+      agentDir,
+      runPrompt: runAgentPrompt,
+      broadcastToBrowsers: (msg: any) => {
+        console.log(`[scheduler-broadcast] ${JSON.stringify(msg)}`);
+      },
+      appendToHistory: (msg: any) => {
+        db.insert(agentLogTable).values({
+          agent: "analyst",
+          action: `schedule_${msg.type || "event"}`,
+          details: JSON.stringify(msg).substring(0, 500),
+        }).catch(() => {});
+      },
+    });
+    schedulerRunning = true;
+    console.log("[peter] Scheduler initialized for analyst agent");
+  } catch (err) {
+    console.error("[peter] Failed to start scheduler:", err);
+  }
+}
+
+export async function reloadAgentSchedules(): Promise<void> {
+  const agentDir = getAgentDir("analyst");
+  await _reloadSchedules({
+    agentDir,
+    runPrompt: runAgentPrompt,
+    broadcastToBrowsers: (msg: any) => {
+      console.log(`[scheduler-broadcast] ${JSON.stringify(msg)}`);
+    },
+    appendToHistory: (msg: any) => {
+      db.insert(agentLogTable).values({
+        agent: "analyst",
+        action: `schedule_${msg.type || "event"}`,
+        details: JSON.stringify(msg).substring(0, 500),
+      }).catch(() => {});
+    },
+  });
+}
+
+export async function getSchedules(): Promise<ScheduleDefinition[]> {
+  const agentDir = getAgentDir("analyst");
+  return _discoverSchedules(agentDir);
+}
+
+export async function updateScheduleStatus(id: string, enabled: boolean): Promise<void> {
+  const agentDir = getAgentDir("analyst");
+  await _updateScheduleMeta(agentDir, id, { enabled });
+  await reloadAgentSchedules();
+}
+
+export { getAgentDir };

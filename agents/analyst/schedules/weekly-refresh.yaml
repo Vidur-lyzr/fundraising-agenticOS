@@ -1,0 +1,11 @@
+id: weekly-refresh
+prompt: >
+  Find investors in the database whose last_researched_at is older than 7 days or NULL using query-database.
+  For up to 10 of them, re-research: check for new portfolio investments, recent blog posts, thesis changes.
+  Update their records with any new information using write-database.
+  Recalculate lyzr_fit_score if thesis or focus areas have changed.
+  Update last_researched_at to current timestamp.
+cron: "0 8 * * 1"
+mode: repeat
+enabled: true
+createdAt: "2026-03-15T00:00:00Z"

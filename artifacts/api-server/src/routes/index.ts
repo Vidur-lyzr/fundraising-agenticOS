@@ -5,6 +5,7 @@ import investorsRouter from "./investors";
 import emailsRouter from "./emails";
 import agentsRouter from "./agents";
 import activityRouter from "./activity";
+import schedulesRouter from "./schedules";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(investorsRouter);
 router.use(emailsRouter);
 router.use(agentsRouter);
 router.use(activityRouter);
+router.use(schedulesRouter);
 
 export default router;

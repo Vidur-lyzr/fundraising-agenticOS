@@ -9,6 +9,9 @@ router.get("/dashboard/stats", async (_req, res): Promise<void> => {
     total: count(),
     researched: count(sql`CASE WHEN ${investorsTable.researchStatus} = 'complete' THEN 1 END`),
     avgFitScore: avg(investorsTable.lyzrFitScore),
+    enriched: count(sql`CASE WHEN ${investorsTable.enrichmentStatus} = 'complete' THEN 1 END`),
+    partial: count(sql`CASE WHEN ${investorsTable.enrichmentStatus} = 'partial' THEN 1 END`),
+    pendingEnrichment: count(sql`CASE WHEN ${investorsTable.enrichmentStatus} = 'pending' THEN 1 END`),
   }).from(investorsTable);
 
   const emailStats = await db.select({
@@ -44,6 +47,11 @@ router.get("/dashboard/stats", async (_req, res): Promise<void> => {
     meetingsScheduled: outreachStats.find(s => s.status === "meeting_scheduled")?.cnt || 0,
     averageFitScore: Number(investorStats.avgFitScore) || 0,
     pipelineStages,
+    enrichment: {
+      complete: investorStats.enriched,
+      partial: investorStats.partial,
+      pending: investorStats.pendingEnrichment,
+    },
   });
 });
 

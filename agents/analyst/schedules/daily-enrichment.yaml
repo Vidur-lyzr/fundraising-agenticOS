@@ -1,0 +1,12 @@
+id: daily-enrichment
+prompt: >
+  Find investors in the database with enrichment_status = 'pending' or 'partial' using query-database.
+  For up to 5 of them, do deep research: search for their LinkedIn, recent blog posts, portfolio companies, and investment thesis.
+  Update each investor record with the enriched data using write-database.
+  Set enrichment_status to 'complete' and research_status to 'complete' after enrichment.
+  Update last_researched_at to the current timestamp.
+  Also calculate and update their lyzr_fit_score (0-100) based on alignment with Lyzr's AI agent platform thesis.
+cron: "0 11 * * *"
+mode: repeat
+enabled: true
+createdAt: "2026-03-15T00:00:00Z"

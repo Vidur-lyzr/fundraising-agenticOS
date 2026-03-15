@@ -72,9 +72,22 @@ workspace/
 ## Database Schema
 
 Three tables:
-- **investors**: VC/PE firm records with partner info, thesis, fit scores, research/outreach status
+- **investors**: VC/PE firm records with partner info, thesis, fit scores, research/outreach status. Enhanced with: geography, checkSizeMin/Max (in millions), stageFocus, fundSize, source, enrichmentStatus (pending/partial/complete), lastResearchedAt
 - **emails**: Email drafts and tracking (type, subject, body, status, timestamps)
 - **agent_log**: Agent activity log for both agents
+
+## Scheduler (gitclaw 1.1.0)
+
+The system uses gitclaw's native cron-based scheduler (`startScheduler()` from `schedule-runner.js`). Schedules are YAML files in `agents/analyst/schedules/`:
+- **daily-vc-discovery** — 9:00 AM daily, finds 10 new VCs and adds to database
+- **daily-enrichment** — 11:00 AM daily, enriches pending/partial records with deep research
+- **weekly-refresh** — 8:00 AM Mondays, re-researches stale records (>7 days old)
+
+Scheduler starts on server boot and is controllable via API.
+
+## Natural Language Search
+
+POST `/api/investors/search` accepts `{ query: string }` and uses Anthropic to convert NL into structured filters (field/operator/value JSON). Filters are validated against an allowlist of fields and compiled into Drizzle ORM predicates — no raw SQL interpolation.
 
 ## External API Keys (Replit Secrets)
 

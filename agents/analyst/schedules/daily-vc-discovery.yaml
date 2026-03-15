@@ -1,0 +1,11 @@
+id: daily-vc-discovery
+prompt: >
+  Search for 10 new venture capital firms that invest in AI, enterprise SaaS, or developer tools at Series A/B stage.
+  For each firm, find the most relevant partner and add them to the database using write-database.
+  Include their firm name, partner name, title, investment thesis, focus areas, geography, estimated check size range, and stage focus.
+  Set enrichment_status to 'partial' and research_status to 'pending'. Set source to 'scheduled_discovery'.
+  Do NOT add firms that already exist in the database — check first with query-database.
+cron: "0 9 * * *"
+mode: repeat
+enabled: true
+createdAt: "2026-03-15T00:00:00Z"

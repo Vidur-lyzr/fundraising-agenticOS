@@ -1,11 +1,48 @@
+import React, { useState, useEffect } from "react";
 import { useGetDashboardStats, useGetActivity } from "@workspace/api-client-react";
-import { Users, Mail, Reply, Calendar, Activity, ArrowRight, Layers } from "lucide-react";
+import { Users, Mail, Calendar, Activity, ArrowRight, Layers, Clock, Play, Pause, Database, Sparkles, RefreshCw } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
+
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
+
+interface Schedule {
+  id: string;
+  prompt: string;
+  cron: string;
+  mode: string;
+  enabled: boolean;
+  lastRunAt?: string;
+  lastResult?: string;
+}
 
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useGetDashboardStats();
   const { data: activity, isLoading: activityLoading } = useGetActivity({ limit: 10 });
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [schedulesLoading, setSchedulesLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/schedules`)
+      .then(r => r.json())
+      .then(setSchedules)
+      .catch(() => {})
+      .finally(() => setSchedulesLoading(false));
+  }, []);
+
+  const toggleSchedule = async (id: string, enabled: boolean) => {
+    try {
+      await fetch(`${API_BASE}/schedules/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      setSchedules(prev => prev.map(s => s.id === id ? { ...s, enabled } : s));
+    } catch {}
+  };
+
+  const enrichment = (stats as any)?.enrichment;
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -14,45 +51,90 @@ export default function Dashboard() {
         <p className="text-muted-foreground mt-1">Real-time intelligence on Series B fundraising efforts.</p>
       </div>
 
-      {/* Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard 
-          title="Investors Researched" 
-          value={statsLoading ? "-" : stats?.researchedCount || 0}
-          total={statsLoading ? "-" : stats?.totalInvestors || 0}
-          icon={Users} 
-          trend="+12% this week"
-        />
-        <MetricCard 
-          title="Emails Sent / Opened" 
-          value={statsLoading ? "-" : `${stats?.emailsSent || 0} / ${stats?.emailsOpened || 0}`}
-          icon={Mail} 
-          trend={`${statsLoading ? 0 : Math.round(((stats?.emailsOpened || 0) / (stats?.emailsSent || 1)) * 100)}% open rate`}
-        />
-        <MetricCard 
-          title="Average Fit Score" 
-          value={statsLoading ? "-" : `${Math.round(stats?.averageFitScore || 0)}/100`}
-          icon={Activity} 
-          trend="Based on Lyzr thesis"
+        <MetricCard
+          title="Global VCs Tracked"
+          value={statsLoading ? "-" : stats?.totalInvestors || 0}
+          icon={Database}
+          trend={enrichment ? `${enrichment.complete} enriched, ${enrichment.pending} pending` : undefined}
           highlight={true}
         />
-        <MetricCard 
-          title="Meetings Scheduled" 
+        <MetricCard
+          title="Investors Researched"
+          value={statsLoading ? "-" : stats?.researchedCount || 0}
+          total={statsLoading ? "-" : stats?.totalInvestors || 0}
+          icon={Users}
+          trend="Growing daily via scheduler"
+        />
+        <MetricCard
+          title="Emails Sent / Opened"
+          value={statsLoading ? "-" : `${stats?.emailsSent || 0} / ${stats?.emailsOpened || 0}`}
+          icon={Mail}
+          trend={`${statsLoading ? 0 : Math.round(((stats?.emailsOpened || 0) / (stats?.emailsSent || 1)) * 100)}% open rate`}
+        />
+        <MetricCard
+          title="Meetings Scheduled"
           value={statsLoading ? "-" : stats?.meetingsScheduled || 0}
-          icon={Calendar} 
+          icon={Calendar}
           trend="4 pending replies"
           accent="text-green-400"
         />
       </div>
 
-      {/* Pipeline Funnel */}
+      {enrichment && (
+        <div className="glass rounded-xl p-6 border border-white/10">
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold text-white">Enrichment Progress</h2>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex-1">
+              <div className="h-3 bg-black/40 rounded-full overflow-hidden flex">
+                {enrichment.complete > 0 && (
+                  <div
+                    className="h-full bg-green-500 transition-all"
+                    style={{ width: `${(enrichment.complete / (stats?.totalInvestors || 1)) * 100}%` }}
+                  />
+                )}
+                {enrichment.partial > 0 && (
+                  <div
+                    className="h-full bg-yellow-500 transition-all"
+                    style={{ width: `${(enrichment.partial / (stats?.totalInvestors || 1)) * 100}%` }}
+                  />
+                )}
+                {enrichment.pending > 0 && (
+                  <div
+                    className="h-full bg-white/10 transition-all"
+                    style={{ width: `${(enrichment.pending / (stats?.totalInvestors || 1)) * 100}%` }}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="flex gap-6 text-xs shrink-0">
+              <div className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
+                <span className="text-muted-foreground">Complete ({enrichment.complete})</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full bg-yellow-500" />
+                <span className="text-muted-foreground">Partial ({enrichment.partial})</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full bg-white/20" />
+                <span className="text-muted-foreground">Pending ({enrichment.pending})</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="glass rounded-xl p-6 relative overflow-hidden group">
         <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
         <div className="flex items-center gap-2 mb-6">
           <Layers className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-semibold text-white">Investor Pipeline</h2>
         </div>
-        
+
         {statsLoading ? (
           <div className="h-24 flex items-center justify-center text-muted-foreground">Loading pipeline...</div>
         ) : (
@@ -73,7 +155,65 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Activity Feed */}
+      <div className="glass rounded-xl overflow-hidden border border-white/10">
+        <div className="p-6 border-b border-white/5 bg-secondary/20 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Clock className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold text-white">Automated Schedules</h2>
+          </div>
+          <span className="text-xs text-muted-foreground">Powered by gitclaw scheduler</span>
+        </div>
+
+        {schedulesLoading ? (
+          <div className="p-8 text-center text-muted-foreground">Loading schedules...</div>
+        ) : schedules.length === 0 ? (
+          <div className="p-8 text-center text-muted-foreground">No schedules configured</div>
+        ) : (
+          <div className="divide-y divide-white/5">
+            {schedules.map(schedule => (
+              <div key={schedule.id} className="p-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
+                <button
+                  onClick={() => toggleSchedule(schedule.id, !schedule.enabled)}
+                  className={cn(
+                    "p-2 rounded-lg border transition-colors shrink-0",
+                    schedule.enabled
+                      ? "bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20"
+                      : "bg-white/5 border-white/10 text-white/40 hover:bg-white/10"
+                  )}
+                >
+                  {schedule.enabled ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                </button>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-white text-sm">{formatScheduleId(schedule.id)}</span>
+                    <span className={cn(
+                      "text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase tracking-wider",
+                      schedule.enabled ? "bg-green-500/10 text-green-400" : "bg-white/5 text-white/40"
+                    )}>
+                      {schedule.enabled ? "Active" : "Paused"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{schedule.prompt.slice(0, 100)}...</p>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <div className="text-xs font-mono text-muted-foreground">{schedule.cron}</div>
+                  <div className="text-xs text-muted-foreground/60 mt-0.5">
+                    {cronToHuman(schedule.cron)}
+                  </div>
+                  {schedule.lastRunAt && (
+                    <div className="text-xs text-muted-foreground/40 mt-0.5">
+                      Last: {format(new Date(schedule.lastRunAt), "MMM d, HH:mm")}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="glass rounded-xl overflow-hidden">
         <div className="p-6 border-b border-white/5 bg-secondary/20">
           <div className="flex items-center gap-2">
@@ -81,18 +221,18 @@ export default function Dashboard() {
             <h2 className="text-lg font-semibold text-white">Live Agent Activity</h2>
           </div>
         </div>
-        
+
         <div className="p-0">
           {activityLoading ? (
             <div className="p-8 text-center text-muted-foreground">Monitoring agents...</div>
           ) : (
             <div className="divide-y divide-white/5 font-mono text-sm">
               {activity?.map((entry, i) => (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  key={entry.id} 
+                  key={entry.id}
                   className="p-4 flex gap-4 hover:bg-white/[0.02] transition-colors"
                 >
                   <div className="text-muted-foreground shrink-0 w-24">
@@ -135,4 +275,17 @@ function MetricCard({ title, value, total, icon: Icon, trend, highlight = false,
       {trend && <p className="text-xs text-muted-foreground mt-2 font-medium">{trend}</p>}
     </div>
   );
+}
+
+function formatScheduleId(id: string): string {
+  return id.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+function cronToHuman(cron: string): string {
+  const parts = cron.split(" ");
+  if (parts.length !== 5) return cron;
+  const [min, hour, dom, mon, dow] = parts;
+  if (dow === "1" && dom === "*") return `Mondays at ${hour}:${min.padStart(2, "0")}`;
+  if (dom === "*" && dow === "*") return `Daily at ${hour}:${min.padStart(2, "0")}`;
+  return cron;
 }
