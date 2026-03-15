@@ -1,11 +1,340 @@
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import { useListInvestors } from "@workspace/api-client-react";
-import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2, Upload, FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
+import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, Settings2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
+
+interface ColumnDef {
+  key: string;
+  label: string;
+  defaultVisible: boolean;
+  render: (inv: any, getField: (inv: any, c: string, s: string) => any) => React.ReactNode;
+}
+
+const ALL_COLUMNS: ColumnDef[] = [
+  {
+    key: "firmPartner",
+    label: "Firm / Partner",
+    defaultVisible: true,
+    render: (inv, gf) => {
+      const firmName = gf(inv, "firmName", "firm_name");
+      const partnerName = gf(inv, "partnerName", "partner_name");
+      const partnerTitle = gf(inv, "partnerTitle", "partner_title");
+      return (
+        <td className="p-4 min-w-[200px]">
+          <div className="font-semibold text-foreground">{firmName}</div>
+          <div className="text-sm text-muted-foreground mt-0.5">
+            {partnerName}
+            {partnerTitle && <span className="text-muted-foreground/60 text-xs ml-1">({partnerTitle})</span>}
+          </div>
+        </td>
+      );
+    },
+  },
+  {
+    key: "category",
+    label: "Category",
+    defaultVisible: true,
+    render: (inv, gf) => {
+      const firmType = gf(inv, "firmType", "firm_type") || "vc";
+      return (
+        <td className="p-4">
+          <span className="text-xs font-medium text-foreground/70 uppercase">{firmType}</span>
+        </td>
+      );
+    },
+  },
+  {
+    key: "geography",
+    label: "Geography",
+    defaultVisible: true,
+    render: (inv, gf) => (
+      <td className="p-4">
+        <span className="text-sm text-foreground/70">{gf(inv, "geography", "geography") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "fundSize",
+    label: "AUM / Fund Size",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4">
+        <span className="text-sm text-foreground/70">{gf(inv, "fundSize", "fund_size") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "checkSize",
+    label: "Check Size",
+    defaultVisible: false,
+    render: (inv, gf) => {
+      const min = gf(inv, "checkSizeMin", "check_size_min");
+      const max = gf(inv, "checkSizeMax", "check_size_max");
+      return (
+        <td className="p-4">
+          <span className="text-sm text-foreground/70">
+            {min && max ? `$${min}–${max}M` : "—"}
+          </span>
+        </td>
+      );
+    },
+  },
+  {
+    key: "stage",
+    label: "Stage Focus",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4">
+        <span className="text-sm text-foreground/70">{gf(inv, "stageFocus", "stage_focus") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "thesis",
+    label: "AI/Enterprise Thesis",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[250px]">
+        <span className="text-xs text-foreground/70 line-clamp-2">{gf(inv, "investmentThesis", "investment_thesis") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "portfolio",
+    label: "Notable AI Portfolio",
+    defaultVisible: false,
+    render: (inv, gf) => {
+      const val = gf(inv, "portfolioCompanies", "portfolio_companies");
+      if (!val) return <td className="p-4"><span className="text-sm text-muted-foreground/40">—</span></td>;
+      const items = val.split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 4);
+      return (
+        <td className="p-4">
+          <div className="flex flex-wrap gap-1">
+            {items.map((c: string, i: number) => (
+              <span key={i} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-secondary text-foreground/70 border border-border">{c}</span>
+            ))}
+            {val.split(/[,;]+/).length > 4 && <span className="text-[10px] text-muted-foreground">+{val.split(/[,;]+/).length - 4}</span>}
+          </div>
+        </td>
+      );
+    },
+  },
+  {
+    key: "fitScore",
+    label: "Fit Score",
+    defaultVisible: true,
+    render: (inv, gf) => {
+      const fitScore = gf(inv, "lyzrFitScore", "lyzr_fit_score") || 0;
+      return (
+        <td className="p-4">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-medium text-foreground text-sm">{fitScore}</span>
+            <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
+              <div
+                className={cn(
+                  "h-full rounded-full",
+                  fitScore >= 80 ? "bg-success" : fitScore >= 60 ? "bg-warning" : "bg-destructive"
+                )}
+                style={{ width: `${fitScore}%` }}
+              />
+            </div>
+          </div>
+        </td>
+      );
+    },
+  },
+  {
+    key: "hasAiInfraBet",
+    label: "AI Infra Bet?",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[150px]">
+        <span className="text-xs text-foreground/70 line-clamp-1">{gf(inv, "hasAiInfraBet", "has_ai_infra_bet") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "whiteSpace",
+    label: "White Space",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[200px]">
+        <span className="text-xs text-foreground/70 line-clamp-2">{gf(inv, "whiteSpaceForLyzr", "white_space_for_lyzr") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "outreachChannel",
+    label: "Outreach Channel",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4">
+        <span className="text-xs text-foreground/70">{gf(inv, "primaryOutreachChannel", "primary_outreach_channel") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "socialHandles",
+    label: "Social Handles",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[150px]">
+        <span className="text-xs text-primary/80 font-mono line-clamp-1">{gf(inv, "partnerTwitter", "partner_twitter") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "pitchAngle",
+    label: "Pitch Angle",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[250px]">
+        <span className="text-xs text-foreground/70 line-clamp-2">{gf(inv, "fitRationale", "fit_rationale") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "warmIntro",
+    label: "Warm Intro Path",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[200px]">
+        <span className="text-xs text-foreground/70 line-clamp-2">{gf(inv, "warmIntroPath", "warm_intro_path") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "tier",
+    label: "Priority Tier",
+    defaultVisible: true,
+    render: (inv, gf) => {
+      const firmTier = gf(inv, "firmTier", "firm_tier");
+      return (
+        <td className="p-4">
+          <span className={cn(
+            "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border",
+            firmTier === 1 ? "bg-primary/10 text-primary border-primary/20" :
+            firmTier === 2 ? "bg-secondary text-foreground/70 border-border" :
+            "bg-secondary text-muted-foreground border-border"
+          )}>
+            Tier {firmTier}
+          </span>
+        </td>
+      );
+    },
+  },
+  {
+    key: "teamOwner",
+    label: "Team Owner",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4">
+        <span className="text-sm text-foreground/70">{gf(inv, "teamOwner", "team_owner") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "notes",
+    label: "Notes",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4 max-w-[250px]">
+        <span className="text-xs text-foreground/70 line-clamp-2">{gf(inv, "notes", "notes") || "—"}</span>
+      </td>
+    ),
+  },
+  {
+    key: "enrichment",
+    label: "Enrichment",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4"><EnrichmentBadge status={gf(inv, "enrichmentStatus", "enrichment_status") || "pending"} /></td>
+    ),
+  },
+  {
+    key: "research",
+    label: "Research",
+    defaultVisible: false,
+    render: (inv, gf) => (
+      <td className="p-4"><StatusBadge status={gf(inv, "researchStatus", "research_status")} /></td>
+    ),
+  },
+];
+
+const DEFAULT_VISIBLE = ALL_COLUMNS.filter(c => c.defaultVisible).map(c => c.key);
+
+function ColumnChooser({ visibleColumns, onChange }: { visibleColumns: string[]; onChange: (cols: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const toggle = (key: string) => {
+    if (key === "firmPartner") return;
+    onChange(
+      visibleColumns.includes(key)
+        ? visibleColumns.filter(k => k !== key)
+        : [...visibleColumns, key]
+    );
+  };
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 px-3 py-2 border border-border rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+      >
+        <Settings2 className="w-3.5 h-3.5" />
+        Columns
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded-xl shadow-xl w-[240px] max-h-[400px] overflow-y-auto">
+          <div className="p-3 border-b border-border flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toggle Columns</span>
+            <button
+              onClick={() => onChange(DEFAULT_VISIBLE)}
+              className="text-[10px] text-primary hover:underline font-medium"
+            >
+              Reset
+            </button>
+          </div>
+          <div className="p-1.5">
+            {ALL_COLUMNS.map(col => (
+              <button
+                key={col.key}
+                onClick={() => toggle(col.key)}
+                className={cn(
+                  "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-left",
+                  col.key === "firmPartner" ? "opacity-50 cursor-not-allowed" : "hover:bg-secondary cursor-pointer"
+                )}
+              >
+                <div className={cn(
+                  "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors",
+                  visibleColumns.includes(col.key)
+                    ? "bg-primary border-primary"
+                    : "border-border"
+                )}>
+                  {visibleColumns.includes(col.key) && <Check className="w-3 h-3 text-primary-foreground" />}
+                </div>
+                <span className={cn("text-sm", visibleColumns.includes(col.key) ? "text-foreground font-medium" : "text-muted-foreground")}>{col.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface InvestorStats {
   total: number;
@@ -162,6 +491,12 @@ function QuickFactsModal({ data, onClose }: { data: any; onClose: () => void }) 
           <FactRow label="Fit Score" value={data.fitScore ? `${data.fitScore} / 100` : null} />
           <FactRow label="Enrichment" value={data.enrichmentStatus} />
           <FactRow label="Research Status" value={data.researchStatus} />
+          <FactRow label="AI Infra Bet?" value={data.hasAiInfraBet} full />
+          <FactRow label="White Space for Lyzr" value={data.whiteSpaceForLyzr} full />
+          <FactRow label="Outreach Channel" value={data.primaryOutreachChannel} />
+          <FactRow label="Warm Intro Path" value={data.warmIntroPath} full />
+          <FactRow label="Team Owner" value={data.teamOwner} />
+          <FactRow label="Notes" value={data.notes} full />
           {data.partnerLinkedin && (
             <div className="flex justify-between items-center py-2 border-b border-border last:border-0">
               <span className="text-sm text-muted-foreground">LinkedIn</span>
@@ -237,6 +572,25 @@ export default function Investors() {
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [visibleColumns, setVisibleColumns] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("investor-columns");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.every((k: unknown) => typeof k === "string" && ALL_COLUMNS.some(c => c.key === k))) {
+          return parsed.length > 0 ? parsed : DEFAULT_VISIBLE;
+        }
+      }
+    } catch {}
+    return DEFAULT_VISIBLE;
+  });
+
+  const handleColumnChange = (cols: string[]) => {
+    setVisibleColumns(cols);
+    localStorage.setItem("investor-columns", JSON.stringify(cols));
+  };
+
+  const activeColumns = ALL_COLUMNS.filter(c => visibleColumns.includes(c.key));
 
   React.useEffect(() => {
     fetch(`${API_BASE}/investors/stats/summary`)
@@ -548,6 +902,7 @@ export default function Investors() {
           />
         </div>
         <span className="text-sm text-muted-foreground">{filteredInvestors.length} investors</span>
+        <ColumnChooser visibleColumns={visibleColumns} onChange={handleColumnChange} />
       </div>
 
       <div className="glass rounded-xl overflow-hidden">
@@ -555,24 +910,20 @@ export default function Investors() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-border bg-secondary/50">
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Firm / Partner</th>
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tier</th>
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Geography</th>
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stage</th>
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Fit Score</th>
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Enrichment</th>
-                <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Research</th>
+                {activeColumns.map(col => (
+                  <th key={col.key} className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">{col.label}</th>
+                ))}
                 <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {isLoading && !nlResults ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-muted-foreground">Loading database...</td>
+                  <td colSpan={activeColumns.length + 1} className="p-8 text-center text-muted-foreground">Loading database...</td>
                 </tr>
               ) : filteredInvestors.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-muted-foreground">No investors found.</td>
+                  <td colSpan={activeColumns.length + 1} className="p-8 text-center text-muted-foreground">No investors found.</td>
                 </tr>
               ) : (
                 filteredInvestors.map((inv: any) => {
@@ -582,7 +933,6 @@ export default function Investors() {
                   const partnerTitle = getField(inv, "partnerTitle", "partner_title");
                   const firmTier = getField(inv, "firmTier", "firm_tier");
                   const geography = getField(inv, "geography", "geography");
-                  const stageFocus = getField(inv, "stageFocus", "stage_focus");
                   const fitScore = getField(inv, "lyzrFitScore", "lyzr_fit_score");
                   const enrichmentStatus = getField(inv, "enrichmentStatus", "enrichment_status");
                   const researchStatus = getField(inv, "researchStatus", "research_status");
@@ -603,9 +953,16 @@ export default function Investors() {
                   );
 
                   const factsData = {
-                    firmName, partnerName, partnerTitle, firmTier, geography, stageFocus,
+                    firmName, partnerName, partnerTitle, firmTier, geography,
+                    stageFocus: getField(inv, "stageFocus", "stage_focus"),
                     focusAreas, portfolioCompanies, checkSizeMin, checkSizeMax, fundSize,
                     fitScore, enrichmentStatus, researchStatus, partnerLinkedin,
+                    hasAiInfraBet: getField(inv, "hasAiInfraBet", "has_ai_infra_bet"),
+                    whiteSpaceForLyzr: getField(inv, "whiteSpaceForLyzr", "white_space_for_lyzr"),
+                    primaryOutreachChannel: getField(inv, "primaryOutreachChannel", "primary_outreach_channel"),
+                    warmIntroPath: getField(inv, "warmIntroPath", "warm_intro_path"),
+                    teamOwner: getField(inv, "teamOwner", "team_owner"),
+                    notes: getField(inv, "notes", "notes"),
                   };
 
                   return (
@@ -617,50 +974,9 @@ export default function Investors() {
                         )}
                         onClick={() => setExpandedId(expandedId === id ? null : id)}
                       >
-                        <td className="p-4">
-                          <div className="font-semibold text-foreground">{firmName}</div>
-                          <div className="text-sm text-muted-foreground mt-0.5">
-                            {partnerName}
-                            {partnerTitle && <span className="text-muted-foreground/60 text-xs ml-1">({partnerTitle})</span>}
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <span className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border",
-                            firmTier === 1 ? "bg-primary/10 text-primary border-primary/20" :
-                            firmTier === 2 ? "bg-secondary text-foreground/70 border-border" :
-                            "bg-secondary text-muted-foreground border-border"
-                          )}>
-                            Tier {firmTier}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <span className="text-sm text-foreground/70">{geography || "—"}</span>
-                        </td>
-                        <td className="p-4">
-                          <span className="text-sm text-foreground/70">{stageFocus || "—"}</span>
-                        </td>
-                        <td className="p-4">
-                          <div className="flex items-center gap-3">
-                            <span className="font-mono font-medium text-foreground">{fitScore || 0}</span>
-                            <div className="w-20 h-1.5 bg-secondary rounded-full overflow-hidden">
-                              <div
-                                className={cn(
-                                  "h-full rounded-full",
-                                  (fitScore || 0) >= 80 ? "bg-success" :
-                                  (fitScore || 0) >= 60 ? "bg-warning" : "bg-destructive"
-                                )}
-                                style={{ width: `${fitScore || 0}%` }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <EnrichmentBadge status={enrichmentStatus || "pending"} />
-                        </td>
-                        <td className="p-4">
-                          <StatusBadge status={researchStatus} />
-                        </td>
+                        {activeColumns.map(col => (
+                          <React.Fragment key={col.key}>{col.render(inv, getField)}</React.Fragment>
+                        ))}
                         <td className="p-4 text-right">
                           <div className="p-1.5 rounded bg-secondary text-muted-foreground group-hover:text-foreground transition-colors inline-block">
                             {expandedId === id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -671,7 +987,7 @@ export default function Investors() {
                       <AnimatePresence>
                         {expandedId === id && (
                           <tr className="bg-secondary/20">
-                            <td colSpan={8} className="p-0">
+                            <td colSpan={activeColumns.length + 1} className="p-0">
                               <motion.div
                                 initial={{ height: 0, opacity: 0 }}
                                 animate={{ height: "auto", opacity: 1 }}
@@ -759,6 +1075,24 @@ export default function Investors() {
                                               <a href={partnerLinkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline flex items-center gap-1">View <ExternalLink className="w-3 h-3" /></a>
                                             ) : <span>—</span>}
                                           </li>
+                                          {factsData.warmIntroPath && (
+                                            <li className="flex flex-col gap-1 border-b border-border pb-2">
+                                              <span className="text-muted-foreground text-xs font-medium">Warm Intro Path</span>
+                                              <span className="text-xs text-foreground/80">{factsData.warmIntroPath}</span>
+                                            </li>
+                                          )}
+                                          {factsData.teamOwner && (
+                                            <li className="flex justify-between border-b border-border pb-2">
+                                              <span className="text-muted-foreground">Team Owner</span>
+                                              <span>{factsData.teamOwner}</span>
+                                            </li>
+                                          )}
+                                          {factsData.notes && (
+                                            <li className="flex flex-col gap-1">
+                                              <span className="text-muted-foreground text-xs font-medium">Notes</span>
+                                              <span className="text-xs text-foreground/80 leading-relaxed">{factsData.notes}</span>
+                                            </li>
+                                          )}
                                         </ul>
                                       </div>
 
