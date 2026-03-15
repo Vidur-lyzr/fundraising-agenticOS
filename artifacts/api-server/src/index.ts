@@ -1,6 +1,15 @@
 import app from "./app";
 import { initScheduler } from "./lib/agent-engine";
 
+process.on("uncaughtException", (err: any) => {
+  if (err?.code === "EPIPE" || err?.code === "ECONNRESET" || err?.code === "ERR_STREAM_WRITE_AFTER_END") {
+    console.warn(`[server] Ignored stream error: ${err.code}`);
+    return;
+  }
+  console.error("[server] Uncaught exception:", err);
+  process.exit(1);
+});
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {

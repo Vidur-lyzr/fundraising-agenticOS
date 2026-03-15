@@ -67,17 +67,23 @@ router.post("/agent/analyst/chat", async (req, res): Promise<void> => {
   });
   res.flushHeaders();
 
+  let clientDisconnected = false;
+  res.on("close", () => { clientDisconnected = true; });
+
   try {
     for await (const event of streamAgentChat("analyst", body.data.message, body.data.sessionId)) {
+      if (clientDisconnected) break;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
       if (typeof (res as any).flush === "function") (res as any).flush();
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    res.write(`data: ${JSON.stringify({ type: "error", message })}\n\n`);
+    if (!clientDisconnected) {
+      const message = err instanceof Error ? err.message : String(err);
+      try { res.write(`data: ${JSON.stringify({ type: "error", message })}\n\n`); } catch {}
+    }
   }
 
-  res.end();
+  if (!clientDisconnected) res.end();
 });
 
 router.post("/agent/peter/chat", async (req, res): Promise<void> => {
@@ -95,17 +101,23 @@ router.post("/agent/peter/chat", async (req, res): Promise<void> => {
   });
   res.flushHeaders();
 
+  let clientDisconnected = false;
+  res.on("close", () => { clientDisconnected = true; });
+
   try {
     for await (const event of streamAgentChat("peter", body.data.message, body.data.sessionId)) {
+      if (clientDisconnected) break;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
       if (typeof (res as any).flush === "function") (res as any).flush();
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    res.write(`data: ${JSON.stringify({ type: "error", message })}\n\n`);
+    if (!clientDisconnected) {
+      const message = err instanceof Error ? err.message : String(err);
+      try { res.write(`data: ${JSON.stringify({ type: "error", message })}\n\n`); } catch {}
+    }
   }
 
-  res.end();
+  if (!clientDisconnected) res.end();
 });
 
 router.get("/agent/:agentName/files", async (req, res): Promise<void> => {
