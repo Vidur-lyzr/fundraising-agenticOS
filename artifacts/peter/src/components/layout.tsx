@@ -7,7 +7,8 @@ import {
   Terminal,
   Activity,
   UserCircle,
-  Workflow
+  Workflow,
+  Plug
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/workflows", label: "Skillflows", icon: Workflow },
     { href: "/analyst", label: "Agent Console", icon: Terminal },
     { href: "/campaigns", label: "Campaigns", icon: Send },
+    { href: "/integrations", label: "Integrations", icon: Plug },
   ];
 
   const devItems = [

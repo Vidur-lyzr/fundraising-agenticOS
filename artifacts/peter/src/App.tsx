@@ -11,6 +11,7 @@ import AnalystConsole from "@/pages/analyst";
 import PeterConsole from "@/pages/peter";
 import Campaigns from "@/pages/campaigns";
 import Architecture from "@/pages/architecture";
+import IntegrationsPage from "@/pages/integrations";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -32,6 +33,7 @@ function Router() {
         <Route path="/analyst" component={AnalystConsole} />
         <Route path="/peter" component={PeterConsole} />
         <Route path="/campaigns" component={Campaigns} />
+        <Route path="/integrations" component={IntegrationsPage} />
         <Route path="/architecture" component={Architecture} />
         <Route component={NotFound} />
       </Switch>
