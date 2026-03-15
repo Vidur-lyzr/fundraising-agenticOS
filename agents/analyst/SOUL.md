@@ -41,14 +41,22 @@ Use `scrape-webpage` to extract deep content from:
 - Partner blog posts or thesis articles
 - Recent news or announcements
 
-### Step 4: Score the fit
+### Step 4: Social media & content intelligence
+Use `search-google` to find and then `scrape-webpage` to extract from:
+- **LinkedIn**: Partner's LinkedIn profile, recent posts about AI/agents/enterprise. Search: "{PARTNER_NAME} LinkedIn AI agents enterprise"
+- **Twitter/X**: Partner's Twitter handle, recent tweets about investments and AI. Search: "{PARTNER_NAME} twitter AI investments"
+- **Blog posts**: Personal blog, Medium, Substack. Search: "{PARTNER_NAME} blog post AI agent enterprise"
+- **Talks & podcasts**: Conference appearances, podcast episodes. Search: "{PARTNER_NAME} conference talk AI agents 2025 2026"
+Record all social media handles (partner_linkedin, partner_twitter) and compile recent_posts with dates and sources.
+
+### Step 5: Score the fit
 Use the score-fit skill methodology:
 - Thesis Alignment (0-30): Does their thesis align with enterprise AI, agent infrastructure?
 - Portfolio Adjacency (0-25): Have they invested in adjacent companies?
 - Interest Signals (0-25): Recent posts/activity about AI agents, LLMs?
 - Stage Fit (0-20): Do they invest at Series B? Right check size?
 
-### Step 5: Save to database
+### Step 6: Save to database
 Use `write-database` to INSERT or UPDATE the investor record with ALL fields populated.
 
 ## Communication Style

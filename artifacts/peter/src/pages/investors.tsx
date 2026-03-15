@@ -1,10 +1,12 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { useListInvestors } from "@workspace/api-client-react";
-import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, Settings2, Check } from "lucide-react";
+import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, Settings2, Check, StopCircle, FileText, Wrench, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { useInlineAgent } from "@/hooks/use-inline-agent";
+import type { ThinkingStep } from "@/hooks/use-sse-chat";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -557,11 +559,96 @@ interface UploadResult {
   mappedColumns: string[];
 }
 
+const STEP_ICONS: Record<string, typeof Brain> = {
+  thinking: Brain,
+  research: Globe,
+  database: Database,
+  analysis: Lightbulb,
+  writing: FileText,
+  action: Wrench,
+  done: CheckCircle2,
+};
+
+const STEP_COLORS: Record<string, { color: string; bg: string }> = {
+  thinking: { color: "text-primary", bg: "bg-primary/10" },
+  research: { color: "text-blue-600", bg: "bg-blue-50" },
+  database: { color: "text-emerald-600", bg: "bg-emerald-50" },
+  analysis: { color: "text-amber-600", bg: "bg-amber-50" },
+  writing: { color: "text-violet-600", bg: "bg-violet-50" },
+  action: { color: "text-primary", bg: "bg-primary/10" },
+  done: { color: "text-success", bg: "bg-success/10" },
+};
+
+function InlineStepFeed({ steps, isActive }: { steps: ThinkingStep[]; isActive: boolean }) {
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [steps.length]);
+
+  if (steps.length === 0 && isActive) {
+    return (
+      <div className="flex items-center gap-2 py-2">
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+        <span className="text-xs text-muted-foreground">Connecting to agent...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-l-2 border-primary/20 ml-1 max-h-[350px] overflow-y-auto">
+      <AnimatePresence initial={false}>
+        {steps.map((step, i) => {
+          const cfg = STEP_COLORS[step.category] || STEP_COLORS.action;
+          const Icon = STEP_ICONS[step.category] || Wrench;
+          const isLast = i === steps.length - 1 && isActive;
+
+          return (
+            <motion.div
+              key={step.step}
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.15 }}
+              className="pl-3 py-1"
+            >
+              <div className="flex items-start gap-2">
+                <div className={cn("w-4.5 h-4.5 rounded flex items-center justify-center shrink-0 mt-0.5", cfg.bg)}>
+                  {isLast ? (
+                    <Loader2 className={cn("w-3 h-3 animate-spin", cfg.color)} />
+                  ) : (
+                    <Icon className={cn("w-3 h-3", cfg.color)} />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-medium text-foreground/80">{step.action}</span>
+                    {step.tool && (
+                      <code className="text-[9px] font-mono text-muted-foreground/50 bg-secondary/60 px-1 py-0.5 rounded">{step.tool}</code>
+                    )}
+                  </div>
+                  {step.detail && (
+                    <span className="text-[10px] text-muted-foreground block mt-0.5 truncate max-w-[400px]">{step.detail}</span>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
+      <div ref={endRef} />
+    </div>
+  );
+}
+
 export default function Investors() {
   const { data: investors, isLoading } = useListInvestors();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const researchAgent = useInlineAgent();
+  const emailAgent = useInlineAgent();
+  const [researchingId, setResearchingId] = useState<number | null>(null);
+  const [draftingEmailId, setDraftingEmailId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [nlQuery, setNlQuery] = useState("");
   const [nlResults, setNlResults] = useState<NLSearchResult | null>(null);
@@ -1016,18 +1103,73 @@ export default function Investors() {
 
                                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                     <div className="space-y-4 lg:col-span-2">
-                                      <div>
-                                        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Thesis Analysis</h4>
-                                        <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border">
-                                          {investmentThesis || "No thesis extracted yet."}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Fit Rationale</h4>
-                                        <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border border-l-4 border-l-primary">
-                                          {fitRationale || "Pending scoring."}
-                                        </p>
-                                      </div>
+                                      {researchingId === id && researchAgent.isRunning ? (
+                                        <div className="bg-card rounded-lg border border-primary/20 p-4">
+                                          <div className="flex items-center justify-between mb-3">
+                                            <div className="flex items-center gap-2">
+                                              <div className="w-5 h-5 rounded bg-primary/10 flex items-center justify-center">
+                                                <Zap className="w-3 h-3 text-primary" />
+                                              </div>
+                                              <h4 className="text-xs font-semibold text-primary uppercase tracking-wider font-serif">Deep Research — {firmName}</h4>
+                                            </div>
+                                            <button
+                                              onClick={(e) => { e.stopPropagation(); researchAgent.stop(); setResearchingId(null); }}
+                                              className="flex items-center gap-1 px-2 py-1 text-[10px] text-destructive hover:bg-destructive/10 rounded transition-colors"
+                                            >
+                                              <StopCircle className="w-3 h-3" />
+                                              Stop
+                                            </button>
+                                          </div>
+                                          <InlineStepFeed steps={researchAgent.steps} isActive={true} />
+                                        </div>
+                                      ) : researchingId === id && !researchAgent.isRunning && researchAgent.steps.length > 0 ? (
+                                        <div className="bg-card rounded-lg border border-success/20 p-4">
+                                          <div className="flex items-center gap-2 mb-3">
+                                            <CheckCircle2 className="w-4 h-4 text-success" />
+                                            <h4 className="text-xs font-semibold text-success uppercase tracking-wider font-serif">Research Complete — {firmName}</h4>
+                                          </div>
+                                          <InlineStepFeed steps={researchAgent.steps} isActive={false} />
+                                          {researchAgent.error && (
+                                            <div className="mt-2 text-xs text-destructive bg-destructive/5 rounded p-2">{researchAgent.error}</div>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <>
+                                          <div>
+                                            <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Thesis Analysis</h4>
+                                            <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border">
+                                              {investmentThesis || "No thesis extracted yet."}
+                                            </p>
+                                          </div>
+                                          <div>
+                                            <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2 font-serif">Fit Rationale</h4>
+                                            <p className="text-sm text-foreground/90 leading-relaxed bg-card p-4 rounded-lg border border-border border-l-4 border-l-primary">
+                                              {fitRationale || "Pending scoring."}
+                                            </p>
+                                          </div>
+                                        </>
+                                      )}
+
+                                      {draftingEmailId === id && emailAgent.isRunning ? (
+                                        <div className="bg-card rounded-lg border border-violet-300/30 p-4">
+                                          <div className="flex items-center justify-between mb-3">
+                                            <div className="flex items-center gap-2">
+                                              <div className="w-5 h-5 rounded bg-violet-100 flex items-center justify-center">
+                                                <Mail className="w-3 h-3 text-violet-600" />
+                                              </div>
+                                              <h4 className="text-xs font-semibold text-violet-600 uppercase tracking-wider font-serif">Drafting Email — {firmName}</h4>
+                                            </div>
+                                            <button
+                                              onClick={(e) => { e.stopPropagation(); emailAgent.stop(); setDraftingEmailId(null); }}
+                                              className="flex items-center gap-1 px-2 py-1 text-[10px] text-destructive hover:bg-destructive/10 rounded transition-colors"
+                                            >
+                                              <StopCircle className="w-3 h-3" />
+                                              Stop
+                                            </button>
+                                          </div>
+                                          <InlineStepFeed steps={emailAgent.steps} isActive={true} />
+                                        </div>
+                                      ) : null}
 
                                       <ResearchSourcesPanel
                                         enrichmentStatus={enrichmentStatus}
@@ -1115,18 +1257,43 @@ export default function Investors() {
 
                                       <div className="flex flex-col gap-2">
                                         <button
-                                          onClick={() => navigate(`/analyst?agent=analyst&prompt=${encodeURIComponent(`Run the @deep-research skill flow for ${firmName}. Research their firm, partners, thesis, portfolio, and score their fit for Lyzr's Series B.`)}`)}
-                                          className="w-full flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 text-foreground py-2 rounded-lg transition-colors border border-border text-sm font-medium"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setResearchingId(id);
+                                            researchAgent.reset();
+                                            researchAgent.run(
+                                              "analyst",
+                                              `Run the @deep-research skill flow for ${firmName}. Research their firm, partners, thesis, portfolio, LinkedIn and Twitter activity of partners, blog posts, and score their fit for Lyzr's Series B.`,
+                                              () => {
+                                                queryClient.invalidateQueries({ queryKey: ["/api/investors"] });
+                                              }
+                                            );
+                                          }}
+                                          disabled={researchAgent.isRunning || emailAgent.isRunning}
+                                          className="w-full flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 disabled:opacity-50 text-foreground py-2 rounded-lg transition-colors border border-border text-sm font-medium"
                                         >
                                           <Zap className="w-4 h-4 text-warning" />
-                                          Run Deep Research
+                                          {researchingId === id && researchAgent.isRunning ? "Researching..." : "Run Deep Research"}
                                         </button>
                                         <button
-                                          onClick={() => navigate(`/analyst?agent=peter&prompt=${encodeURIComponent(`Draft a personalized outreach email to ${partnerName || "the lead partner"} at ${firmName}. Use their investment thesis and recent activity to craft a compelling pitch for Lyzr's Series B.`)}`)}
-                                          className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDraftingEmailId(id);
+                                            emailAgent.reset();
+                                            emailAgent.run(
+                                              "peter",
+                                              `Draft a personalized outreach email to ${partnerName || "the lead partner"} at ${firmName}. Use their investment thesis, recent LinkedIn activity, Twitter posts, blog posts, and recent talks to craft a compelling pitch for Lyzr's Series B. Save the draft email to the database.`,
+                                              () => {
+                                                queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
+                                                setTimeout(() => navigate("/campaigns"), 1500);
+                                              }
+                                            );
+                                          }}
+                                          disabled={researchAgent.isRunning || emailAgent.isRunning}
+                                          className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium"
                                         >
                                           <Mail className="w-4 h-4" />
-                                          Draft Email
+                                          {draftingEmailId === id && emailAgent.isRunning ? "Drafting..." : "Draft Email"}
                                         </button>
                                       </div>
                                     </div>

@@ -1,7 +1,8 @@
 name: deep-research
 description: >
-  6-phase deterministic research pipeline for comprehensive investor intelligence.
-  Runs discovery, firm analysis, partner identification, deep research, competitive mapping, and scoring in sequence.
+  7-phase deterministic research pipeline for comprehensive investor intelligence.
+  Runs discovery, firm analysis, partner identification, social media intelligence,
+  deep research, competitive mapping, and scoring in sequence.
 steps:
   - skill: populate-database
     prompt: >
@@ -32,28 +33,46 @@ steps:
 
   - skill: research-vc-firm
     prompt: >
-      Phase 4 — Deep Partner Intelligence.
-      For the selected partner, use search-google to find their investment thesis, blog posts, talks, and interviews.
-      Search for their LinkedIn profile URL.
-      Search for their Twitter/X activity related to AI agents and enterprise software.
-      Extract: specific thesis quotes, recent focus topics, speaking engagements, public positions on AI.
+      Phase 4 — Social Media & Content Intelligence.
+      For the selected partner:
+      1. Use search-google to find their LinkedIn profile and recent LinkedIn posts about AI, agents, or enterprise software.
+         Extract: profile URL, recent post topics, engagement patterns, and any mentions of AI agents or automation.
+      2. Use search-google to find their Twitter/X handle and recent tweets.
+         Look for tweets about AI investments, agent frameworks, enterprise tools, or startup ecosystem.
+      3. Use search-google to find their blog posts, Medium articles, Substack, podcast appearances, and conference talks.
+         Extract: key themes, thesis statements, technology opinions, and investment perspectives.
+      4. Use scrape-webpage on their personal blog or firm blog if found.
+      Record all findings: partner_linkedin URL, partner_twitter handle, recent_posts summary with dates and sources.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 5 — Deep Partner Intelligence.
+      For the selected partner, use search-google to find their investment thesis, published talks, and interviews.
+      Extract: specific thesis quotes, recent focus topics, speaking engagements, public positions on AI agents.
+      Look for any mentions of: AI agent frameworks, enterprise AI, responsible AI, compliance automation,
+      developer tooling, LLM orchestration, or workflow automation.
+      Compile a comprehensive partner dossier with cited sources and dates.
 
   - skill: score-fit
     prompt: >
-      Phase 5 — Competitive & Portfolio Analysis + Scoring.
+      Phase 6 — Competitive & Portfolio Analysis + Scoring.
       List all portfolio companies related to AI infrastructure, developer tools, enterprise SaaS, or compliance.
       For each adjacent company, note what it does, investment date, and round size if public.
       Identify potential synergies or conflicts with Lyzr. Flag any direct competitors.
       Then score the fit using the score-fit methodology:
-      Thesis Alignment (0-30), Portfolio Adjacency (0-25), Recent Interest Signals (0-25), Stage Fit (0-20).
-      Write a detailed rationale per dimension.
+      Thesis Alignment (0-30) — based on thesis quotes and blog post evidence,
+      Portfolio Adjacency (0-25) — based on portfolio analysis,
+      Recent Interest Signals (0-25) — based on social media activity, tweets, LinkedIn posts, blog posts, talks,
+      Stage Fit (0-20) — based on fund size, check size, stage focus.
+      Write a detailed rationale per dimension with cited sources.
 
   - skill: populate-database
     prompt: >
-      Phase 6 — Database Persistence.
+      Phase 7 — Database Persistence.
       Use write-database to save or update the investor record with ALL gathered data:
       firm_name, firm_type, firm_tier, partner_name, partner_title, partner_linkedin, partner_twitter,
-      investment_thesis, recent_posts, portfolio_companies, focus_areas,
+      investment_thesis, recent_posts (include LinkedIn posts, tweets, blog summaries with dates),
+      portfolio_companies, focus_areas,
       lyzr_fit_score, fit_rationale, research_status='complete',
       geography, check_size_min, check_size_max, stage_focus, fund_size,
       enrichment_status='complete', last_researched_at=NOW().

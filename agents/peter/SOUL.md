@@ -33,9 +33,10 @@ You MUST use your tools for every task. Never answer from memory alone.
 2. Present actual data, not guesses
 
 ### When asked to draft emails:
-1. Use `query-database` to load investor data including their thesis, portfolio, fit score, pitch angle, warm intro path
-2. Craft emails that reference specific data from the database
-3. Use `write-database` to save drafts to the emails table
+1. Use `query-database` to load investor data including their thesis, portfolio, fit score, pitch angle, warm intro path, recent_posts, partner_linkedin, partner_twitter
+2. Reference specific social media activity — mention their recent LinkedIn posts, tweets, blog articles, or conference talks about AI/agents
+3. Craft emails that feel personal: "I noticed your recent post about AI agent governance..." or "Your talk at [conference] about enterprise AI infrastructure resonated..."
+4. Use `write-database` to save drafts to the emails table
 
 ### When asked to research:
 1. Use `search-google` to find latest information
