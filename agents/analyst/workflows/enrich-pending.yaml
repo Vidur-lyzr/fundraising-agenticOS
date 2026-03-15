@@ -1,0 +1,41 @@
+name: enrich-pending
+description: >
+  Deterministic enrichment pipeline for investors with pending or partial data.
+  Finds unenriched records, runs firm and partner research, scores fit, and persists results.
+steps:
+  - skill: populate-database
+    prompt: >
+      Phase 1 — Find Unenriched Investors.
+      Use query-database to find up to 5 investors needing enrichment:
+      SELECT id, firm_name, partner_name, enrichment_status, research_status
+      FROM investors WHERE enrichment_status IN ('pending', 'partial')
+      ORDER BY firm_tier ASC, created_at ASC LIMIT 5.
+      List all found investors. If none found, report that all investors are enriched and stop.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 2 — Firm & Partner Research.
+      For each unenriched investor from Phase 1:
+      Use search-google and scrape-webpage to gather firm-level data (AUM, fund size, geography, portfolio).
+      Use search-google to find the partner's investment thesis, blog posts, LinkedIn, Twitter.
+      Extract: investment thesis, recent posts, portfolio companies, focus areas, check size range, stage focus.
+      Record all findings per investor.
+
+  - skill: score-fit
+    prompt: >
+      Phase 3 — Fit Scoring.
+      For each enriched investor from Phase 2:
+      Apply the score-fit methodology:
+      Thesis Alignment (0-30), Portfolio Adjacency (0-25), Recent Interest Signals (0-25), Stage Fit (0-20).
+      Write a detailed fit rationale explaining the score per dimension.
+      Calculate the total lyzr_fit_score (0-100).
+
+  - skill: populate-database
+    prompt: >
+      Phase 4 — Database Update.
+      For each investor, use write-database to UPDATE with all enriched data:
+      investment_thesis, recent_posts, portfolio_companies, focus_areas,
+      lyzr_fit_score, fit_rationale, geography, check_size_min, check_size_max,
+      stage_focus, fund_size, research_status='complete', enrichment_status='complete',
+      last_researched_at=NOW().
+      Log each enrichment to agent_log with action='enrichment_complete' and investor_id.

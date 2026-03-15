@@ -10,6 +10,8 @@ const { startScheduler: _startScheduler, reloadSchedules: _reloadSchedules } =
   await import(path.join(gcPath, "schedule-runner.js"));
 const { discoverSchedules: _discoverSchedules, updateScheduleMeta: _updateScheduleMeta } =
   await import(path.join(gcPath, "schedules.js"));
+const { discoverWorkflows: _discoverWorkflows } =
+  await import(path.join(gcPath, "workflows.js"));
 
 type ScheduleDefinition = {
   id: string;
@@ -171,6 +173,11 @@ export async function updateScheduleStatus(id: string, enabled: boolean): Promis
   const agentDir = getAgentDir("analyst");
   await _updateScheduleMeta(agentDir, id, { enabled });
   await reloadAgentSchedules();
+}
+
+export async function getWorkflows(agentName: string): Promise<any[]> {
+  const agentDir = getAgentDir(agentName);
+  return _discoverWorkflows(agentDir);
 }
 
 export { getAgentDir };

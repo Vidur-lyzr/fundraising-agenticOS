@@ -1,0 +1,61 @@
+name: deep-research
+description: >
+  6-phase deterministic research pipeline for comprehensive investor intelligence.
+  Runs discovery, firm analysis, partner identification, deep research, competitive mapping, and scoring in sequence.
+steps:
+  - skill: populate-database
+    prompt: >
+      Phase 1 — Discovery & Deduplication.
+      Use query-database to check if the target firm already exists:
+      SELECT id, firm_name, enrichment_status FROM investors WHERE LOWER(firm_name) LIKE LOWER('%TARGET_FIRM%').
+      If it exists with enrichment_status = 'complete', report that and stop the flow.
+      If it exists with 'pending' or 'partial', note the investor ID and proceed to enrich.
+      If it does not exist, proceed to create a new record.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 2 — Firm-Level Intelligence.
+      Use search-google to find the firm's AUM, fund size, office locations, and founding year.
+      Use scrape-webpage on the firm's official website to extract the full portfolio list.
+      Categorize portfolio companies by sector (AI, SaaS, Fintech, Infrastructure, etc.).
+      Record: total AUM, latest fund size, number of partners, geography.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 3 — Partner Identification & Matching.
+      Use search-google to find the firm's team page.
+      Use scrape-webpage to get all partners/managing directors.
+      For each partner, evaluate alignment with Lyzr's positioning:
+      AI/ML focus, enterprise software, developer tools, infrastructure, compliance tech.
+      Rank partners by alignment. Select the top match for Lyzr.
+      Record partner name, title, and alignment rationale.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 4 — Deep Partner Intelligence.
+      For the selected partner, use search-google to find their investment thesis, blog posts, talks, and interviews.
+      Search for their LinkedIn profile URL.
+      Search for their Twitter/X activity related to AI agents and enterprise software.
+      Extract: specific thesis quotes, recent focus topics, speaking engagements, public positions on AI.
+
+  - skill: score-fit
+    prompt: >
+      Phase 5 — Competitive & Portfolio Analysis + Scoring.
+      List all portfolio companies related to AI infrastructure, developer tools, enterprise SaaS, or compliance.
+      For each adjacent company, note what it does, investment date, and round size if public.
+      Identify potential synergies or conflicts with Lyzr. Flag any direct competitors.
+      Then score the fit using the score-fit methodology:
+      Thesis Alignment (0-30), Portfolio Adjacency (0-25), Recent Interest Signals (0-25), Stage Fit (0-20).
+      Write a detailed rationale per dimension.
+
+  - skill: populate-database
+    prompt: >
+      Phase 6 — Database Persistence.
+      Use write-database to save or update the investor record with ALL gathered data:
+      firm_name, firm_type, firm_tier, partner_name, partner_title, partner_linkedin, partner_twitter,
+      investment_thesis, recent_posts, portfolio_companies, focus_areas,
+      lyzr_fit_score, fit_rationale, research_status='complete',
+      geography, check_size_min, check_size_max, stage_focus, fund_size,
+      enrichment_status='complete', last_researched_at=NOW().
+      If investor already existed, UPDATE by id. If new, INSERT.
+      Log to agent_log: action='deep_research_complete', include firm name and fit score in details.

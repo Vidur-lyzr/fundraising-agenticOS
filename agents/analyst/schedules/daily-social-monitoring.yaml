@@ -1,13 +1,10 @@
 id: daily-social-monitoring
 prompt: >
-  Execute the monitor-social skill. Search for recent social media activity, blog posts, and news
-  about investors in the database with lyzr_fit_score >= 70 and enrichment_status = 'complete'.
-  For each investor, search Google for their recent activity related to AI, enterprise software,
-  and agent infrastructure. Classify signals as HOT, WARM, NEUTRAL, or COLD.
-  Update the database with new findings in recent_posts field.
-  If a HOT signal is found, adjust lyzr_fit_score upward by up to 5 points (max 100).
-  Log all monitoring actions to agent_log with action = 'social_monitoring'.
-  Generate a summary report at the end.
+  Run the @social-monitoring skill flow.
+  This will identify high-fit investors (score >= 70), search for their recent social media
+  activity and news, classify signals as HOT/WARM/NEUTRAL/COLD, update the database
+  with findings, and generate a priority report.
+  All steps are handled deterministically by the flow.
 cron: "0 14 * * *"
 mode: repeat
 enabled: true

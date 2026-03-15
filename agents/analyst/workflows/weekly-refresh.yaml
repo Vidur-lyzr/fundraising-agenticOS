@@ -1,0 +1,36 @@
+name: weekly-refresh
+description: >
+  Deterministic weekly refresh pipeline for stale investor data.
+  Finds outdated records, re-researches partner activity, re-scores fit, and updates database.
+steps:
+  - skill: populate-database
+    prompt: >
+      Phase 1 — Find Stale Records.
+      Use query-database to find up to 10 investors needing refresh:
+      SELECT id, firm_name, partner_name, lyzr_fit_score, last_researched_at
+      FROM investors WHERE last_researched_at < NOW() - INTERVAL '7 days' OR last_researched_at IS NULL
+      ORDER BY lyzr_fit_score DESC LIMIT 10.
+      List all found investors with their last research date. If none found, report all data is fresh.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 2 — Re-Research Partners.
+      For each stale investor from Phase 1:
+      Use search-google to check for new blog posts, investments, talks, or thesis changes since their last research date.
+      Use search-google for "PARTNER_NAME new investment 2026" and "PARTNER_NAME AI agents".
+      Note any changes in focus areas, new portfolio additions, or thesis shifts.
+
+  - skill: score-fit
+    prompt: >
+      Phase 3 — Re-Score Fit.
+      For each investor with updated data from Phase 2:
+      Re-apply the score-fit methodology with the new information.
+      Compare old score to new score. Note significant changes (>5 point shift) and why.
+
+  - skill: populate-database
+    prompt: >
+      Phase 4 — Persist Updates.
+      For each investor, use write-database to UPDATE with refreshed data:
+      recent_posts (append new findings), portfolio_companies (add new ones),
+      lyzr_fit_score (if changed), fit_rationale (updated), last_researched_at=NOW().
+      Log each refresh to agent_log with action='weekly_refresh' and include old/new scores.

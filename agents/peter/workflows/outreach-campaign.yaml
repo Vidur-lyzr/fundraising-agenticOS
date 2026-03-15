@@ -1,0 +1,43 @@
+name: outreach-campaign
+description: >
+  Deterministic outreach pipeline for high-fit investors.
+  Loads investor data, builds investment memo, crafts personalized email, and saves as draft.
+steps:
+  - skill: read-database
+    prompt: >
+      Phase 1 — Load Investor Data.
+      Use query-database to get the target investor's full profile:
+      SELECT * FROM investors WHERE id = TARGET_ID.
+      Also load any existing email history:
+      SELECT * FROM emails WHERE investor_id = TARGET_ID ORDER BY created_at DESC.
+      Summarize the investor's thesis, fit score, rationale, and any prior communication.
+
+  - skill: build-investment-memo
+    prompt: >
+      Phase 2 — Build Tailored Investment Memo.
+      Using the investor data from Phase 1, create a customized investment memo.
+      Load the investment-memo-template from knowledge.
+      Customize the Market Opportunity section with data points relevant to the investor's thesis.
+      Customize the Alignment section based on their specific focus areas and portfolio adjacency.
+      Include relevant customer wins (KPMG, WTW, National Grid) that align with their interests.
+
+  - skill: craft-opening-email
+    prompt: >
+      Phase 3 — Craft Personalized Opening Email.
+      Using the investor profile from Phase 1 and the memo from Phase 2:
+      Load the email templates from knowledge.
+      Write a hyper-personalized opening email following the Gold Standard format.
+      Reference specific elements from the investor's thesis and recent posts.
+      Include one concrete Lyzr data point that connects to their investment focus.
+      Save the email as a draft using write-database with status='draft'.
+      Log the action to agent_log.
+
+  - skill: craft-followup
+    prompt: >
+      Phase 4 — Prepare Follow-Up Strategy.
+      Based on the investor's profile and the opening email from Phase 3:
+      Plan up to 3 follow-up emails, each adding new value.
+      Follow-up 1: Share a relevant customer win or case study.
+      Follow-up 2: Offer the customized investment memo.
+      Follow-up 3: Suggest a specific meeting time with a compelling reason.
+      Save the follow-up plan as notes in agent_log for future reference.

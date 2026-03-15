@@ -1,0 +1,52 @@
+name: social-monitoring
+description: >
+  Deterministic social signal monitoring pipeline.
+  Identifies high-fit investors, searches for recent activity, classifies signals, updates database, and generates priority report.
+steps:
+  - skill: populate-database
+    prompt: >
+      Phase 1 — Identify Monitoring Targets.
+      Use query-database to get investors to monitor:
+      SELECT id, firm_name, partner_name, partner_twitter, partner_linkedin, lyzr_fit_score
+      FROM investors WHERE enrichment_status = 'complete' AND lyzr_fit_score >= 70
+      ORDER BY lyzr_fit_score DESC LIMIT 10.
+      List all targets found with their current fit scores.
+
+  - skill: research-vc-firm
+    prompt: >
+      Phase 2 — Search for Recent Activity.
+      For each target investor from Phase 1:
+      Use search-google for "PARTNER_NAME FIRM_NAME" filtered to past week.
+      Use search-google for "PARTNER_NAME AI agents" filtered to past month.
+      Use search-google for "PARTNER_NAME enterprise software investment" filtered to past month.
+      Look for: blog posts, podcast appearances, tweets, conference talks, new investments announced.
+      Record all findings per investor.
+
+  - skill: score-fit
+    prompt: >
+      Phase 3 — Signal Classification & Score Adjustment.
+      Classify each finding into signal categories:
+      HOT — Partner posted about AI agents, compliance AI, or enterprise AI infrastructure in last 7 days.
+      WARM — Partner made a related investment or spoke at a relevant conference in last 30 days.
+      NEUTRAL — General activity, no specific alignment signals.
+      COLD — Partner appears focused on unrelated sectors currently.
+      For HOT or WARM signals, calculate a score adjustment of up to +5 points (cap at 100).
+
+  - skill: populate-database
+    prompt: >
+      Phase 4 — Update Database with Signals.
+      For each investor with new signals:
+      Use write-database to update their recent_posts field with new findings.
+      If a score adjustment was calculated in Phase 3, update lyzr_fit_score.
+      Update last_researched_at to NOW().
+      Log each monitoring result to agent_log with action='social_monitoring' and include the signal classification.
+
+  - skill: populate-database
+    prompt: >
+      Phase 5 — Generate Priority Report.
+      Summarize all results in a structured report:
+      HOT Signals (Action Required) — list partner, firm, signal description, and recommended action.
+      WARM Signals (Watch) — list partner, firm, and signal description.
+      Neutral / No New Signals — list partners with no relevant activity detected.
+      Score Adjustments Made — list any fit score changes with old and new values.
+      This report should be the final output to the user.

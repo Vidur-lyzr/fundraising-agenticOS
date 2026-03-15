@@ -33,9 +33,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="p-6">
           <div className="flex items-center gap-3 mb-10">
             <img
-              src="https://www.lyzr.ai/wp-content/uploads/2024/02/Logo.svg"
-              alt="Lyzr Logo"
-              className="w-7 h-7"
+              src={`${import.meta.env.BASE_URL}peter-avatar.png`}
+              alt="Agent Peter"
+              className="w-9 h-9 rounded-full border border-primary/20"
             />
             <div className="flex flex-col">
               <span className="font-serif font-bold text-lg tracking-tight text-foreground leading-tight">Agent Peter</span>

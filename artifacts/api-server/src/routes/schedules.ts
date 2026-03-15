@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { getSchedules, updateScheduleStatus, reloadAgentSchedules } from "../lib/agent-engine";
+import { getSchedules, updateScheduleStatus, reloadAgentSchedules, getWorkflows } from "../lib/agent-engine";
 
 const router: IRouter = Router();
 
@@ -38,6 +38,20 @@ router.post("/schedules/reload", async (_req, res): Promise<void> => {
     res.json({ reloaded: true, count: schedules.length });
   } catch (err) {
     res.status(500).json({ error: "Failed to reload schedules" });
+  }
+});
+
+router.get("/workflows/:agent", async (req, res): Promise<void> => {
+  const agentName = req.params.agent;
+  if (agentName !== "analyst" && agentName !== "peter") {
+    res.status(400).json({ error: "Agent must be 'analyst' or 'peter'" });
+    return;
+  }
+  try {
+    const workflows = await getWorkflows(agentName);
+    res.json(workflows);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load workflows" });
   }
 });
 

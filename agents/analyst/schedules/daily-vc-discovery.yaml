@@ -1,14 +1,11 @@
 id: daily-vc-discovery
 prompt: >
-  Execute the deep-research-workflow skill for new VC discovery.
-  Phase 1: Use query-database to get all existing firm names to avoid duplicates.
-  Phase 2: Search for 5 new venture capital firms that invest in AI, enterprise SaaS,
-  developer tools, or compliance tech at Series A/B stage.
-  Phase 3-6: For each new firm, run the full deep-research-workflow: firm intelligence,
-  partner identification, deep partner research, competitive analysis, and scoring.
-  Save each investor with source = 'scheduled_discovery'.
-  Set enrichment_status to 'complete' if all phases succeed, 'partial' if any phase fails.
-  Log all actions to agent_log.
+  Run the @deep-research skill flow for 5 new venture capital firms.
+  First use query-database to get all existing firm names to avoid duplicates.
+  Then search for 5 new VC firms that invest in AI, enterprise SaaS, developer tools,
+  or compliance tech at Series A/B stage.
+  For each new firm, trigger @deep-research with the firm name as the target.
+  Set source to 'scheduled_discovery' for all new records.
 cron: "0 9 * * *"
 mode: repeat
 enabled: true

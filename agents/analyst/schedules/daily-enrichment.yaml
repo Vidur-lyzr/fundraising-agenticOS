@@ -1,14 +1,9 @@
 id: daily-enrichment
 prompt: >
-  Execute the deep-research-workflow skill for investor enrichment.
-  Use query-database to find up to 5 investors with enrichment_status = 'pending' or 'partial'.
-  For each investor, run phases 2-6 of the deep-research-workflow to complete their profile:
-  firm intelligence, partner matching, deep partner research, competitive analysis, and scoring.
-  Update each record using write-database with all enriched fields.
-  Set enrichment_status to 'complete' and research_status to 'complete'.
-  Update last_researched_at to current timestamp.
-  Calculate lyzr_fit_score using the score-fit skill methodology.
-  Log all enrichment actions to agent_log.
+  Run the @enrich-pending skill flow.
+  This will find up to 5 investors with enrichment_status = 'pending' or 'partial',
+  research their firms and partners, score their fit, and update the database.
+  All steps are handled deterministically by the flow.
 cron: "0 11 * * *"
 mode: repeat
 enabled: true

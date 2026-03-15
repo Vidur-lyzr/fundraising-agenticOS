@@ -96,15 +96,30 @@ Three tables:
 - **emails**: Email drafts and tracking (type, subject, body, status, timestamps)
 - **agent_log**: Agent activity log for both agents
 
+## Skill Flows (gitclaw workflows)
+
+Skill flows are deterministic multi-step pipelines defined as YAML in `agents/*/workflows/`. Each step references a skill and has a specific prompt. Steps run sequentially — the deterministic structure ensures consistent execution while individual steps leverage agent skills for intelligence.
+
+### Analyst Skill Flows (`agents/analyst/workflows/`)
+- **@deep-research** — 6-phase pipeline: deduplication → firm intel → partner ID → deep research → competitive analysis → scoring + persistence
+- **@enrich-pending** — 4-phase pipeline: find unenriched → research → score → persist
+- **@social-monitoring** — 5-phase pipeline: identify targets → search activity → classify signals → update DB → generate report
+- **@weekly-refresh** — 4-phase pipeline: find stale → re-research → re-score → persist
+
+### Peter Skill Flows (`agents/peter/workflows/`)
+- **@outreach-campaign** — 4-phase pipeline: load investor data → build memo → craft email → plan follow-ups
+
+Flows are triggered via `@flow-name` in agent chat. Discovered via `discoverWorkflows()` from gitclaw's `workflows.js`.
+
 ## Scheduler (gitclaw 1.1.0)
 
-The system uses gitclaw's native cron-based scheduler (`startScheduler()` from `schedule-runner.js`). Schedules are YAML files in `agents/analyst/schedules/`:
-- **daily-vc-discovery** — 9:00 AM daily, runs deep-research-workflow skill for 5 new VCs
-- **daily-enrichment** — 11:00 AM daily, enriches pending/partial records with deep research
-- **daily-social-monitoring** — 2:00 PM daily, monitors social signals for high-fit investors (70+)
-- **weekly-refresh** — 8:00 AM Mondays, re-researches stale records (>7 days old)
+The system uses gitclaw's native cron-based scheduler (`startScheduler()` from `schedule-runner.js`). Schedules are YAML files in `agents/analyst/schedules/` and reference skill flows:
+- **daily-vc-discovery** — 9:00 AM daily, triggers `@deep-research` flow for 5 new VCs
+- **daily-enrichment** — 11:00 AM daily, triggers `@enrich-pending` flow
+- **daily-social-monitoring** — 2:00 PM daily, triggers `@social-monitoring` flow
+- **weekly-refresh** — 8:00 AM Mondays, triggers `@weekly-refresh` flow
 
-Scheduler starts on server boot and is controllable via API (`/api/schedules` GET/PUT/reload).
+Scheduler starts on server boot and is controllable via API (`/api/schedules` GET/PUT/reload, `/api/workflows/:agent` GET).
 
 ## Agent Skills
 
