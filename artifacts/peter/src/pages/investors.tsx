@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useListInvestors } from "@workspace/api-client-react";
-import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2 } from "lucide-react";
+import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Database, Sparkles, Brain, Loader2, HelpCircle, X, Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -25,78 +25,93 @@ interface NLSearchResult {
   count: number;
 }
 
+const METRIC_DESCRIPTIONS: Record<string, string> = {
+  "Thesis Alignment": "Measures how closely the investor's stated thesis, focus areas, and published views match Lyzr's AI infrastructure positioning. Based on thesis text analysis, blog posts, and public statements.",
+  "Portfolio Adjacency": "Evaluates overlap between the investor's existing portfolio companies and Lyzr's space. Higher scores indicate investments in adjacent AI/developer tools companies.",
+  "Interest Signals": "Tracks recent public activity signals — social posts about AI, conference talks, new fund announcements, or engagement with related topics that suggest active interest.",
+  "Stage Fit": "Assesses whether the investor's typical check size, fund stage focus, and investment patterns align with Lyzr's Series B parameters.",
+};
+
 function FitGauge({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
-  const pct = Math.min(value / max, 1);
-  const startAngle = -135;
-  const sweepAngle = 270;
-  const endAngle = startAngle + sweepAngle * pct;
+  const pct = Math.max(0, Math.min(value / max, 1));
+  const startAngle = 135;
+  const totalSweep = 270;
+  const valueAngle = totalSweep * pct;
 
-  const r = 38;
-  const cx = 50;
-  const cy = 50;
+  const r = 40;
+  const cx = 55;
+  const cy = 55;
+  const strokeW = 8;
 
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const arcX = (deg: number) => cx + r * Math.cos(toRad(deg));
-  const arcY = (deg: number) => cy + r * Math.sin(toRad(deg));
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const polarToCart = (angleDeg: number, radius: number) => ({
+    x: cx + radius * Math.cos(toRad(angleDeg)),
+    y: cy + radius * Math.sin(toRad(angleDeg)),
+  });
 
-  const bgStart = { x: arcX(startAngle), y: arcY(startAngle) };
-  const bgEnd = { x: arcX(startAngle + sweepAngle), y: arcY(startAngle + sweepAngle) };
-  const valEnd = { x: arcX(endAngle), y: arcY(endAngle) };
+  const bgStartPt = polarToCart(startAngle, r);
+  const bgEndPt = polarToCart(startAngle + totalSweep, r);
+  const bgLarge = totalSweep > 180 ? 1 : 0;
+  const bgArc = `M ${bgStartPt.x} ${bgStartPt.y} A ${r} ${r} 0 ${bgLarge} 1 ${bgEndPt.x} ${bgEndPt.y}`;
 
-  const largeArcBg = sweepAngle > 180 ? 1 : 0;
-  const actualSweep = sweepAngle * pct;
-  const largeArcVal = actualSweep > 180 ? 1 : 0;
+  let valArc = "";
+  if (pct > 0.005) {
+    const valEndPt = polarToCart(startAngle + valueAngle, r);
+    const valLarge = valueAngle > 180 ? 1 : 0;
+    valArc = `M ${bgStartPt.x} ${bgStartPt.y} A ${r} ${r} 0 ${valLarge} 1 ${valEndPt.x} ${valEndPt.y}`;
+  }
 
-  const bgPath = `M ${bgStart.x} ${bgStart.y} A ${r} ${r} 0 ${largeArcBg} 1 ${bgEnd.x} ${bgEnd.y}`;
-  const valPath = pct > 0.01
-    ? `M ${bgStart.x} ${bgStart.y} A ${r} ${r} 0 ${largeArcVal} 1 ${valEnd.x} ${valEnd.y}`
-    : "";
-
-  const needleAngle = startAngle + sweepAngle * pct;
-  const needleLen = r - 8;
-  const needleX = cx + needleLen * Math.cos(toRad(needleAngle));
-  const needleY = cy + needleLen * Math.sin(toRad(needleAngle));
+  const needleAngle = startAngle + valueAngle;
+  const needleLen = r - 10;
+  const needlePt = polarToCart(needleAngle, needleLen);
 
   const colorMap: Record<string, string> = {
-    emerald: "#10b981",
-    blue: "#3b82f6",
-    amber: "#f59e0b",
-    violet: "#8b5cf6",
+    emerald: "#059669",
+    blue: "#2563eb",
+    amber: "#d97706",
+    violet: "#7c3aed",
   };
-  const strokeColor = colorMap[color] || colorMap.emerald;
+  const fillColor = colorMap[color] || colorMap.emerald;
+  const [showTooltip, setShowTooltip] = useState(false);
 
   return (
-    <div className="flex flex-col items-center">
-      <svg viewBox="0 0 100 70" className="w-full max-w-[110px]">
-        <path d={bgPath} fill="none" stroke="currentColor" strokeWidth="6" className="text-border" strokeLinecap="round" />
-        {valPath && (
-          <motion.path
-            d={valPath}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="6"
-            strokeLinecap="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-          />
+    <div className="flex flex-col items-center w-[130px] relative">
+      <svg viewBox="0 0 110 75" className="w-full" overflow="visible">
+        <path d={bgArc} fill="none" stroke="#e5e2dc" strokeWidth={strokeW} strokeLinecap="round" />
+        {valArc && (
+          <path d={valArc} fill="none" stroke={fillColor} strokeWidth={strokeW} strokeLinecap="round" />
         )}
-        <motion.line
+        <line
           x1={cx}
           y1={cy}
-          x2={needleX}
-          y2={needleY}
-          stroke={strokeColor}
-          strokeWidth="2"
+          x2={needlePt.x}
+          y2={needlePt.y}
+          stroke={fillColor}
+          strokeWidth="2.5"
           strokeLinecap="round"
-          initial={{ x2: cx + needleLen * Math.cos(toRad(startAngle)), y2: cy + needleLen * Math.sin(toRad(startAngle)) }}
-          animate={{ x2: needleX, y2: needleY }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
         />
-        <circle cx={cx} cy={cy} r="3" fill={strokeColor} />
-        <text x={cx} y={cy + 14} textAnchor="middle" className="text-[11px] font-bold fill-foreground font-mono">{value}/{max}</text>
+        <circle cx={cx} cy={cy} r="4" fill={fillColor} />
+        <circle cx={cx} cy={cy} r="2" fill="white" />
+        <text x={cx} y={cy + 16} textAnchor="middle" fontSize="12" fontWeight="700" fontFamily="monospace" fill="#3c2a14">{value}</text>
+        <text x={cx} y={cy + 25} textAnchor="middle" fontSize="8" fill="#9c8b7a">/ {max}</text>
       </svg>
-      <span className="text-[10px] text-muted-foreground font-medium text-center mt-0.5 leading-tight">{label}</span>
+      <div className="flex items-center gap-1 mt-1">
+        <span className="text-[10px] text-muted-foreground font-medium text-center leading-tight">{label}</span>
+        <button
+          onClick={(e) => { e.stopPropagation(); setShowTooltip(!showTooltip); }}
+          className="text-muted-foreground/40 hover:text-primary transition-colors"
+        >
+          <HelpCircle className="w-3 h-3" />
+        </button>
+      </div>
+      {showTooltip && (
+        <div className="absolute z-20 top-full mt-1 left-1/2 -translate-x-1/2 bg-card border border-border rounded-lg shadow-lg p-3 w-[220px] text-xs text-muted-foreground leading-relaxed"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {METRIC_DESCRIPTIONS[label] || "No description available."}
+          <button onClick={(e) => { e.stopPropagation(); setShowTooltip(false); }} className="block mt-1.5 text-primary text-[10px] font-medium">Close</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -120,6 +135,67 @@ function computeSubMetrics(fitScore: number, thesis: string, portfolio: string, 
   };
 }
 
+function QuickFactsModal({ data, onClose }: { data: any; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg mx-4 max-h-[80vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <h3 className="font-serif font-semibold text-foreground text-lg">
+            {data.firmName} — Quick Facts
+          </h3>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-5 space-y-3">
+          <FactRow label="Firm Name" value={data.firmName} />
+          <FactRow label="Partner" value={data.partnerName} />
+          <FactRow label="Title" value={data.partnerTitle} />
+          <FactRow label="Tier" value={data.firmTier ? `Tier ${data.firmTier}` : null} />
+          <FactRow label="Geography" value={data.geography} />
+          <FactRow label="Stage Focus" value={data.stageFocus} />
+          <FactRow label="Focus Areas" value={data.focusAreas} full />
+          <FactRow label="Portfolio Companies" value={data.portfolioCompanies} full />
+          <FactRow label="Check Size" value={data.checkSizeMin && data.checkSizeMax ? `$${data.checkSizeMin}M – $${data.checkSizeMax}M` : null} />
+          <FactRow label="Fund Size" value={data.fundSize} />
+          <FactRow label="Fit Score" value={data.fitScore ? `${data.fitScore} / 100` : null} />
+          <FactRow label="Enrichment" value={data.enrichmentStatus} />
+          <FactRow label="Research Status" value={data.researchStatus} />
+          {data.partnerLinkedin && (
+            <div className="flex justify-between items-center py-2 border-b border-border last:border-0">
+              <span className="text-sm text-muted-foreground">LinkedIn</span>
+              <a href={data.partnerLinkedin} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                View Profile <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function FactRow({ label, value, full }: { label: string; value: any; full?: boolean }) {
+  if (!value) return (
+    <div className="flex justify-between items-start py-2 border-b border-border last:border-0">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm text-muted-foreground/40">—</span>
+    </div>
+  );
+  return (
+    <div className={cn("py-2 border-b border-border last:border-0", full ? "flex flex-col gap-1" : "flex justify-between items-start")}>
+      <span className="text-sm text-muted-foreground shrink-0">{label}</span>
+      <span className={cn("text-sm text-foreground", full ? "leading-relaxed" : "text-right")}>{String(value)}</span>
+    </div>
+  );
+}
+
 export default function Investors() {
   const { data: investors, isLoading } = useListInvestors();
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -129,6 +205,7 @@ export default function Investors() {
   const [nlLoading, setNlLoading] = useState(false);
   const [stats, setStats] = useState<InvestorStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [factsModal, setFactsModal] = useState<any | null>(null);
 
   React.useEffect(() => {
     fetch(`${API_BASE}/investors/stats/summary`)
@@ -294,6 +371,12 @@ export default function Investors() {
                     focusAreas || ""
                   );
 
+                  const factsData = {
+                    firmName, partnerName, partnerTitle, firmTier, geography, stageFocus,
+                    focusAreas, portfolioCompanies, checkSizeMin, checkSizeMax, fundSize,
+                    fitScore, enrichmentStatus, researchStatus, partnerLinkedin,
+                  };
+
                   return (
                     <React.Fragment key={id}>
                       <tr
@@ -365,11 +448,17 @@ export default function Investors() {
                                 className="overflow-hidden border-b border-primary/20"
                               >
                                 <div className="p-6">
-                                  <div className="grid grid-cols-4 gap-6 mb-6">
-                                    <FitGauge label="Thesis Alignment" value={subMetrics.thesisAlignment} max={30} color="emerald" />
-                                    <FitGauge label="Portfolio Adjacency" value={subMetrics.portfolioAdj} max={25} color="blue" />
-                                    <FitGauge label="Interest Signals" value={subMetrics.signalScore} max={25} color="amber" />
-                                    <FitGauge label="Stage Fit" value={subMetrics.stageFit} max={20} color="violet" />
+                                  <div className="bg-card rounded-xl border border-border p-5 mb-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                      <h4 className="text-xs font-semibold text-primary uppercase tracking-wider font-serif">Fit Score Breakdown</h4>
+                                      <span className="text-sm font-mono font-bold text-foreground">{fitScore || 0} <span className="text-muted-foreground font-normal">/ 100</span></span>
+                                    </div>
+                                    <div className="flex items-start justify-center gap-8 relative">
+                                      <FitGauge label="Thesis Alignment" value={subMetrics.thesisAlignment} max={30} color="emerald" />
+                                      <FitGauge label="Portfolio Adjacency" value={subMetrics.portfolioAdj} max={25} color="blue" />
+                                      <FitGauge label="Interest Signals" value={subMetrics.signalScore} max={25} color="amber" />
+                                      <FitGauge label="Stage Fit" value={subMetrics.stageFit} max={20} color="violet" />
+                                    </div>
                                   </div>
 
                                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -388,17 +477,26 @@ export default function Investors() {
                                       </div>
                                     </div>
 
-                                    <div className="space-y-6">
+                                    <div className="space-y-5">
                                       <div>
-                                        <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 font-serif">Quick Facts</h4>
+                                        <div className="flex items-center justify-between mb-3">
+                                          <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider font-serif">Quick Facts</h4>
+                                          <button
+                                            onClick={(e) => { e.stopPropagation(); setFactsModal(factsData); }}
+                                            className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+                                          >
+                                            <Maximize2 className="w-3 h-3" />
+                                            View All
+                                          </button>
+                                        </div>
                                         <ul className="space-y-2 text-sm text-foreground/80">
                                           <li className="flex justify-between border-b border-border pb-2">
                                             <span className="text-muted-foreground">Focus Areas</span>
-                                            <span className="text-right truncate max-w-[150px]">{focusAreas || "—"}</span>
+                                            <span className="text-right truncate max-w-[150px]" title={focusAreas || ""}>{focusAreas || "—"}</span>
                                           </li>
                                           <li className="flex justify-between border-b border-border pb-2">
                                             <span className="text-muted-foreground">Portfolio</span>
-                                            <span className="text-right truncate max-w-[150px]">{portfolioCompanies || "—"}</span>
+                                            <span className="text-right truncate max-w-[150px]" title={portfolioCompanies || ""}>{portfolioCompanies || "—"}</span>
                                           </li>
                                           <li className="flex justify-between border-b border-border pb-2">
                                             <span className="text-muted-foreground">Check Size</span>
@@ -411,7 +509,7 @@ export default function Investors() {
                                           <li className="flex justify-between border-b border-border pb-2">
                                             <span className="text-muted-foreground">LinkedIn</span>
                                             {partnerLinkedin ? (
-                                              <a href={partnerLinkedin} target="_blank" rel="noreferrer" className="text-primary hover:underline flex items-center gap-1">View <ExternalLink className="w-3 h-3" /></a>
+                                              <a href={partnerLinkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline flex items-center gap-1">View <ExternalLink className="w-3 h-3" /></a>
                                             ) : <span>—</span>}
                                           </li>
                                         </ul>
@@ -443,6 +541,10 @@ export default function Investors() {
           </table>
         </div>
       </div>
+
+      <AnimatePresence>
+        {factsModal && <QuickFactsModal data={factsModal} onClose={() => setFactsModal(null)} />}
+      </AnimatePresence>
     </div>
   );
 }
