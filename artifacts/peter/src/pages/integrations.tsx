@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plug, CheckCircle2, XCircle, ExternalLink, Search, Globe, Mail, Database, Brain, Loader2, AlertTriangle } from "lucide-react";
+import { Plug, CheckCircle2, XCircle, AlertTriangle, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -14,18 +14,12 @@ interface Integration {
   connected: boolean;
 }
 
-const CATEGORY_ICONS: Record<string, typeof Brain> = {
-  Research: Search,
-  Outreach: Mail,
-  AI: Brain,
-  Database: Database,
-};
-
-const CATEGORY_COLORS: Record<string, { text: string; bg: string }> = {
-  Research: { text: "text-blue-600", bg: "bg-blue-50" },
-  Outreach: { text: "text-violet-600", bg: "bg-violet-50" },
-  AI: { text: "text-amber-600", bg: "bg-amber-50" },
-  Database: { text: "text-emerald-600", bg: "bg-emerald-50" },
+const LOGOS: Record<string, string> = {
+  serper: "https://images.icon-icons.com/2631/PNG/512/google_search_new_logo_icon_159150.png",
+  firecrawl: "https://www.firecrawl.dev/brand/firecrawl-logo.png",
+  instantly: "https://instantly.ai/blog/content/images/2024/05/cleaned_rounded.png",
+  anthropic: "https://cdn.worldvectorlogo.com/logos/anthropic-1.svg",
+  postgresql: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Postgresql_elephant.svg/960px-Postgresql_elephant.svg.png",
 };
 
 export default function IntegrationsPage() {
@@ -57,7 +51,7 @@ export default function IntegrationsPage() {
       ) : (
         <>
           <div className="glass rounded-xl p-4 border-primary/10">
-            <div className="flex items-center gap-3 mb-1">
+            <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
                 <Plug className="w-4 h-4 text-success" />
               </div>
@@ -70,8 +64,7 @@ export default function IntegrationsPage() {
 
           <div className="space-y-3">
             {integrations.map((integration, i) => {
-              const CategoryIcon = CATEGORY_ICONS[integration.category] || Globe;
-              const colors = CATEGORY_COLORS[integration.category] || { text: "text-primary", bg: "bg-primary/10" };
+              const logo = LOGOS[integration.id];
 
               return (
                 <motion.div
@@ -82,8 +75,12 @@ export default function IntegrationsPage() {
                   className="glass rounded-xl p-5 hover:border-primary/15 transition-all"
                 >
                   <div className="flex items-start gap-4">
-                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", colors.bg)}>
-                      <CategoryIcon className={cn("w-5 h-5", colors.text)} />
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-border/60 overflow-hidden p-1.5">
+                      {logo ? (
+                        <img src={logo} alt={integration.name} className="w-full h-full object-contain" />
+                      ) : (
+                        <Plug className="w-5 h-5 text-muted-foreground" />
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
@@ -98,7 +95,7 @@ export default function IntegrationsPage() {
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground mb-2">{integration.description}</p>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 flex-wrap">
                         <span className="text-[10px] text-muted-foreground/60">
                           Tool: <code className="font-mono bg-secondary px-1 py-0.5 rounded">{integration.tool}</code>
                         </span>

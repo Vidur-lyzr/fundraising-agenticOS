@@ -135,7 +135,11 @@ function LiveStepFeed({ steps, isActive, toolDetails }: {
 }
 
 export default function AgentConsole() {
-  const [activeAgent, setActiveAgent] = useState<AgentKey>("analyst");
+  const params = new URLSearchParams(window.location.search);
+  const initialAgent = (params.get("agent") as AgentKey) || "analyst";
+  const initialPrompt = params.get("prompt") || "";
+
+  const [activeAgent, setActiveAgent] = useState<AgentKey>(initialAgent);
   const agent = AGENTS[activeAgent];
   const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
   const endpoint = `${baseUrl}${agent.getUrl()}`;
@@ -144,6 +148,15 @@ export default function AgentConsole() {
   const [inputValue, setInputValue] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const autoSentRef = useRef(false);
+
+  useEffect(() => {
+    if (initialPrompt && !autoSentRef.current && messages.length === 0) {
+      autoSentRef.current = true;
+      window.history.replaceState({}, "", window.location.pathname);
+      sendMessage(initialPrompt);
+    }
+  }, [initialPrompt]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
