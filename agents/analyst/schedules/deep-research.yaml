@@ -1,0 +1,11 @@
+id: deep-research
+prompt: >
+  Run the @deep-research skill flow.
+  This is the comprehensive 6-phase research pipeline: discovery, firm analysis,
+  partner identification, deep partner intelligence, competitive & portfolio analysis,
+  and database persistence. Use this for thorough investor due diligence.
+  All steps are handled deterministically by the flow.
+cron: "0 10 * * *"
+mode: repeat
+enabled: false
+createdAt: "2026-03-15T00:00:00Z"

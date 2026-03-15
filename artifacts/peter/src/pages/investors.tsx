@@ -4,6 +4,7 @@ import { Search, ChevronDown, ChevronUp, ExternalLink, Mail, Zap, Globe, Databas
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -559,6 +560,7 @@ interface UploadResult {
 export default function Investors() {
   const { data: investors, isLoading } = useListInvestors();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [nlQuery, setNlQuery] = useState("");
@@ -952,6 +954,10 @@ export default function Investors() {
                     focusAreas || ""
                   );
 
+                  const lastResearchedAt = getField(inv, "lastResearchedAt", "last_researched_at");
+                  const recentPosts = getField(inv, "recentPosts", "recent_posts");
+                  const partnerTwitter = getField(inv, "partnerTwitter", "partner_twitter");
+
                   const factsData = {
                     firmName, partnerName, partnerTitle, firmTier, geography,
                     stageFocus: getField(inv, "stageFocus", "stage_focus"),
@@ -1022,6 +1028,17 @@ export default function Investors() {
                                           {fitRationale || "Pending scoring."}
                                         </p>
                                       </div>
+
+                                      <ResearchSourcesPanel
+                                        enrichmentStatus={enrichmentStatus}
+                                        lastResearchedAt={lastResearchedAt}
+                                        firmName={firmName}
+                                        partnerLinkedin={partnerLinkedin}
+                                        partnerTwitter={partnerTwitter}
+                                        recentPosts={recentPosts}
+                                        investmentThesis={investmentThesis}
+                                        portfolioCompanies={portfolioCompanies}
+                                      />
                                     </div>
 
                                     <div className="space-y-5">
@@ -1097,11 +1114,17 @@ export default function Investors() {
                                       </div>
 
                                       <div className="flex flex-col gap-2">
-                                        <button className="w-full flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 text-foreground py-2 rounded-lg transition-colors border border-border text-sm font-medium">
+                                        <button
+                                          onClick={() => navigate(`/analyst?agent=analyst&prompt=${encodeURIComponent(`Run the @deep-research skill flow for ${firmName}. Research their firm, partners, thesis, portfolio, and score their fit for Lyzr's Series B.`)}`)}
+                                          className="w-full flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 text-foreground py-2 rounded-lg transition-colors border border-border text-sm font-medium"
+                                        >
                                           <Zap className="w-4 h-4 text-warning" />
                                           Run Deep Research
                                         </button>
-                                        <button className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium">
+                                        <button
+                                          onClick={() => navigate(`/analyst?agent=peter&prompt=${encodeURIComponent(`Draft a personalized outreach email to ${partnerName || "the lead partner"} at ${firmName}. Use their investment thesis and recent activity to craft a compelling pitch for Lyzr's Series B.`)}`)}
+                                          className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg transition-colors shadow-sm text-sm font-medium"
+                                        >
                                           <Mail className="w-4 h-4" />
                                           Draft Email
                                         </button>
@@ -1141,6 +1164,85 @@ function StatCard({ label, value, icon: Icon, accent }: { label: string; value: 
         <span className="text-xs text-muted-foreground font-medium">{label}</span>
       </div>
       <span className={cn("text-2xl font-bold font-serif", accent ? "text-primary" : "text-foreground")}>{value}</span>
+    </div>
+  );
+}
+
+function ResearchSourcesPanel({
+  enrichmentStatus,
+  lastResearchedAt,
+  firmName,
+  partnerLinkedin,
+  partnerTwitter,
+  recentPosts,
+  investmentThesis,
+  portfolioCompanies,
+}: {
+  enrichmentStatus: string;
+  lastResearchedAt: string | null;
+  firmName: string;
+  partnerLinkedin: string | null;
+  partnerTwitter: string | null;
+  recentPosts: string | null;
+  investmentThesis: string | null;
+  portfolioCompanies: string | null;
+}) {
+  const sources = [
+    { label: "Firm Website", icon: Globe, fetched: !!investmentThesis, detail: `${firmName} official site` },
+    { label: "Google Search", icon: Search, fetched: !!investmentThesis || !!portfolioCompanies, detail: "Firm profile, news, portfolio" },
+    { label: "Crunchbase / PitchBook", icon: Database, fetched: !!portfolioCompanies, detail: "Funding rounds, portfolio data" },
+    { label: "LinkedIn", icon: ExternalLink, fetched: !!partnerLinkedin, detail: partnerLinkedin ? "Partner profile linked" : "Partner profile" },
+    { label: "Twitter / X", icon: ExternalLink, fetched: !!partnerTwitter, detail: partnerTwitter ? "Recent activity tracked" : "Social signals" },
+    { label: "Blog Posts & Talks", icon: Sparkles, fetched: !!recentPosts, detail: recentPosts ? "Recent content found" : "Thesis articles, talks" },
+  ];
+
+  const fetchedCount = sources.filter(s => s.fetched).length;
+  const isComplete = enrichmentStatus === "complete";
+  const isPending = enrichmentStatus === "pending";
+
+  return (
+    <div className="bg-card rounded-lg border border-border p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider font-serif">Research Sources</h4>
+        <div className="flex items-center gap-2">
+          {lastResearchedAt && (
+            <span className="text-[10px] text-muted-foreground">
+              Last: {new Date(lastResearchedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            </span>
+          )}
+          <span className={cn(
+            "text-[10px] px-2 py-0.5 rounded-full font-semibold",
+            isComplete ? "bg-success/10 text-success" : isPending ? "bg-secondary text-muted-foreground" : "bg-warning/10 text-warning"
+          )}>
+            {fetchedCount}/{sources.length} sources
+          </span>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {sources.map((src, i) => (
+          <div
+            key={i}
+            className={cn(
+              "flex items-center gap-2 px-3 py-2 rounded-md border text-xs transition-all",
+              src.fetched
+                ? "border-success/20 bg-success/5"
+                : "border-border bg-secondary/30"
+            )}
+          >
+            {src.fetched ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
+            ) : isPending ? (
+              <div className="w-3.5 h-3.5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+            ) : (
+              <Loader2 className="w-3.5 h-3.5 text-warning animate-spin shrink-0" />
+            )}
+            <div className="min-w-0">
+              <span className={cn("font-medium block", src.fetched ? "text-foreground" : "text-muted-foreground")}>{src.label}</span>
+              <span className="text-[10px] text-muted-foreground/70 truncate block">{src.detail}</span>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
