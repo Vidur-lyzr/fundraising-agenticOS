@@ -92,7 +92,7 @@ workspace/
 ## Database Schema
 
 Three tables:
-- **investors**: VC/PE firm records with partner info, thesis, fit scores, research/outreach status. Enhanced with: geography, checkSizeMin/Max (in millions), stageFocus, fundSize, source, enrichmentStatus (pending/partial/complete), lastResearchedAt. CSV bulk upload via POST /investors/bulk-upload supports flexible column mapping (handles various CSV formats including Lyzr master database format with columns like "VC / Fund Name", "Key Partner(s)", "AI/Enterprise Thesis", "Lyzr Fit Score (1-10)" etc.). Fit scores on 1-10 scale auto-convert to 0-100. Priority tiers like "🔴 HIGH" auto-parse to tier numbers.
+- **investors**: VC/PE firm records with 33 columns including partner info, thesis, fit scores, research/outreach status. Key fields: geography, checkSizeMin/Max (REAL, in millions), stageFocus, fundSize, source, enrichmentStatus, lastResearchedAt, hasAiInfraBet, whiteSpaceForLyzr, primaryOutreachChannel, warmIntroPath, teamOwner, notes. lyzr_fit_score is REAL type (0-100). CSV bulk upload via POST /investors/bulk-upload supports flexible column mapping. Investor table has a column chooser (stored in localStorage) with 19 toggleable columns.
 - **emails**: Email drafts and tracking (type, subject, body, status, timestamps). Drafts editable via PUT /emails/:emailId. All sends guardrailed to vidur@lyzr.ai during demo phase.
 - **agent_log**: Agent activity log for both agents
 
@@ -183,6 +183,8 @@ Backend maps gitclaw `GCMessage` types to SSE events:
 - `tool_result` → `{type:"tool_result", name, result}`
 - `thinking` → `{type:"thinking", step, category, detail, total}` — structured step-by-step activity (categories: thinking/research/database/analysis/writing/action/done)
 - `system` (error subtype) → `{type:"error", message}`
+
+Frontend SSE parsing uses a line buffer to handle partial chunks split across reads. The `useSseChat` hook in `hooks/use-sse-chat.ts` tracks tool calls, tool results, and thinking steps in parallel with streamed content.
 
 ### Email Guardrail (Demo Mode)
 

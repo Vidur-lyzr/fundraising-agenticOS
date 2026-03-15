@@ -48,8 +48,12 @@ export async function* streamAgentChat(
   let stepCount = 0;
 
   const TOOL_LABELS: Record<string, { action: string; category: string }> = {
+    "query-database": { action: "Querying investor database", category: "database" },
+    "write-database": { action: "Writing to investor database", category: "database" },
     "read-database": { action: "Reading investor database", category: "database" },
     "populate-database": { action: "Writing to investor database", category: "database" },
+    "search-google": { action: "Searching Google", category: "research" },
+    "scrape-webpage": { action: "Scraping webpage", category: "research" },
     "research-vc-firm": { action: "Researching VC firm", category: "research" },
     "score-fit": { action: "Scoring investor fit", category: "analysis" },
     "build-investment-memo": { action: "Building investment memo", category: "analysis" },
@@ -88,10 +92,12 @@ export async function* streamAgentChat(
           const toolArgs = (msg as any).args || {};
 
           let detail = "";
-          if (toolArgs.firm_name || toolArgs.firmName) detail = toolArgs.firm_name || toolArgs.firmName;
-          else if (toolArgs.query) detail = toolArgs.query;
+          if (toolArgs.query) detail = `"${toolArgs.query}"`;
           else if (toolArgs.url) detail = toolArgs.url;
+          else if (toolArgs.sql) detail = toolArgs.sql.substring(0, 120);
+          else if (toolArgs.firm_name || toolArgs.firmName) detail = toolArgs.firm_name || toolArgs.firmName;
           else if (toolArgs.partner_name || toolArgs.partnerName) detail = toolArgs.partner_name || toolArgs.partnerName;
+          else if (toolArgs.to) detail = `to: ${toolArgs.to}`;
 
           yield {
             type: "thinking",
@@ -121,7 +127,7 @@ export async function* streamAgentChat(
             action: `Completed: ${(TOOL_LABELS[lastToolName]?.action || lastToolName).toLowerCase()}`,
             category: "done",
           };
-          yield { type: "tool_result", name: lastToolName, result: toolContent.substring(0, 2000) };
+          yield { type: "tool_result", name: lastToolName, result: toolContent.substring(0, 4000) };
           break;
         }
         case "assistant": {

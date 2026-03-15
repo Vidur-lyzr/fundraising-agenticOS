@@ -75,13 +75,15 @@ export function useSseChat(endpointUrl: string) {
         let currentContent = "";
         let currentTools: ToolUse[] = [];
         let currentThinking: ThinkingStep[] = [];
+        let buffer = "";
 
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n").filter((line) => line.trim() !== "");
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
 
           for (const line of lines) {
             if (line.startsWith("data: ")) {
@@ -102,7 +104,7 @@ export function useSseChat(endpointUrl: string) {
                   currentTools = [...currentTools, { name: data.name, input: JSON.stringify(data.input) }];
                 } else if (data.type === "tool_result") {
                    if (currentTools.length > 0) {
-                     currentTools[currentTools.length - 1].result = "Completed";
+                     currentTools[currentTools.length - 1].result = data.result || "Completed";
                    }
                 } else if (data.type === "error") {
                   throw new Error(data.message || "Agent encountered an error");

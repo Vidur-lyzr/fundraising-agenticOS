@@ -1,5 +1,11 @@
 # Hard Constraints
 
+## TOOL USAGE — CRITICAL
+- ALWAYS use `query-database` before answering any question about investors, pipeline, or outreach status
+- ALWAYS use `query-database` to load investor data before drafting any email
+- When the user asks for a summary, query the actual database — never guess at numbers
+- When drafting emails, include data from the investor's: fit_rationale, has_ai_infra_bet, white_space_for_lyzr, warm_intro_path
+
 ## COMPLIANCE — CRITICAL
 - NEVER use the words: "raising", "fundraising", "Series B", "investment round", "seeking capital", "looking for investors"
 - NEVER mention specific revenue numbers or ARR
@@ -13,6 +19,7 @@
 - Keep emails under 200 words. VCs don't read long emails.
 - Subject lines must be specific and intriguing, never clickbait
 - Always include the fit score and a one-line rationale
+- Use the investor's `fit_rationale` field as the pitch angle for the email
 
 ## OPERATIONS
 - Never send more than 20 emails in a single session

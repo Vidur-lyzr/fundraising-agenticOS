@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Send, Bot, Wrench, Loader2, StopCircle, RefreshCcw, Brain, Search, Database, FileText, CheckCircle2, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
+import { Send, Bot, Wrench, Loader2, StopCircle, RefreshCcw, Brain, Search, Database, FileText, CheckCircle2, Lightbulb, ChevronDown, ChevronUp, Globe, Terminal, Code2 } from "lucide-react";
 import { useSseChat, type ThinkingStep } from "@/hooks/use-sse-chat";
 import { cn } from "@/lib/utils";
 
@@ -14,60 +14,141 @@ interface ChatInterfaceProps {
 
 const CATEGORY_CONFIG: Record<string, { icon: typeof Brain; color: string; bg: string }> = {
   thinking: { icon: Brain, color: "text-primary", bg: "bg-primary/10" },
-  research: { icon: Search, color: "text-blue-600", bg: "bg-blue-50" },
-  database: { icon: Database, color: "text-emerald-600", bg: "bg-emerald-50" },
-  analysis: { icon: Lightbulb, color: "text-amber-600", bg: "bg-amber-50" },
-  writing: { icon: FileText, color: "text-violet-600", bg: "bg-violet-50" },
+  research: { icon: Globe, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-950/30" },
+  database: { icon: Database, color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
+  analysis: { icon: Lightbulb, color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-950/30" },
+  writing: { icon: FileText, color: "text-violet-600", bg: "bg-violet-50 dark:bg-violet-950/30" },
   action: { icon: Wrench, color: "text-primary", bg: "bg-primary/10" },
   done: { icon: CheckCircle2, color: "text-success", bg: "bg-success/10" },
 };
 
-function ThinkingTimeline({ steps, isActive }: { steps: ThinkingStep[]; isActive: boolean }) {
+function formatToolInput(input: string): string {
+  try {
+    const parsed = JSON.parse(input);
+    if (parsed.sql) return parsed.sql;
+    if (parsed.query) return `Search: "${parsed.query}"`;
+    if (parsed.url) return `URL: ${parsed.url}`;
+    if (parsed.to) return `To: ${parsed.to}\nSubject: ${parsed.subject || ""}`;
+    return JSON.stringify(parsed, null, 2);
+  } catch {
+    return input;
+  }
+}
+
+function formatToolResult(result: string): string {
+  if (!result || result === "Completed") return "";
+  try {
+    const parsed = JSON.parse(result);
+    return JSON.stringify(parsed, null, 2).substring(0, 1500);
+  } catch {
+    return result.substring(0, 1500);
+  }
+}
+
+function ToolActivityTimeline({ steps, isActive, toolDetails }: {
+  steps: ThinkingStep[];
+  isActive: boolean;
+  toolDetails: { name: string; input: string; result?: string }[];
+}) {
   const [collapsed, setCollapsed] = useState(false);
+  const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
 
   if (steps.length === 0) return null;
 
-  const visibleSteps = collapsed ? steps.slice(-1) : steps;
-  const hasMore = collapsed && steps.length > 1;
+  const toggleExpand = (stepNum: number) => {
+    setExpandedSteps(prev => {
+      const next = new Set(prev);
+      if (next.has(stepNum)) next.delete(stepNum);
+      else next.add(stepNum);
+      return next;
+    });
+  };
+
+  const visibleSteps = collapsed ? steps.slice(-2) : steps;
+  const hasMore = collapsed && steps.length > 2;
+
+  let toolCounter = 0;
 
   return (
-    <div className="mb-3">
+    <div className="mb-4">
       <button
         onClick={() => setCollapsed(!collapsed)}
-        className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground mb-1.5 transition-colors"
+        className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground mb-2 transition-colors"
       >
+        <Terminal className="w-3 h-3" />
         {collapsed ? <ChevronDown className="w-2.5 h-2.5" /> : <ChevronUp className="w-2.5 h-2.5" />}
-        {collapsed ? `${steps.length} steps (click to expand)` : `${steps.length} steps`}
+        {steps.length} agent steps {collapsed ? "(expand)" : ""}
       </button>
 
-      <div className="space-y-1">
+      <div className="space-y-0.5 border-l-2 border-border/40 pl-3 ml-1.5">
         {hasMore && (
-          <div className="text-[10px] text-muted-foreground/40 pl-6 py-0.5">
-            ... {steps.length - 1} earlier steps
+          <div className="text-[10px] text-muted-foreground/40 py-1">
+            ... {steps.length - 2} earlier steps
           </div>
         )}
-        {visibleSteps.map((step, i) => {
+        {visibleSteps.map((step) => {
           const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
           const StepIcon = config.icon;
-          const isLast = i === visibleSteps.length - 1 && isActive;
+          const isLast = step === steps[steps.length - 1] && isActive;
+          const isExpanded = expandedSteps.has(step.step);
+
+          let matchingTool: { name: string; input: string; result?: string } | undefined;
+          if (step.tool) {
+            const toolIdx = steps.filter(s => s.tool).indexOf(step);
+            if (toolIdx >= 0 && toolIdx < toolDetails.length) {
+              matchingTool = toolDetails[toolIdx];
+            }
+          }
 
           return (
-            <div key={step.step} className="flex items-start gap-2 group">
-              <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
-                {isLast ? (
-                  <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
-                ) : (
-                  <StepIcon className={cn("w-3 h-3", config.color)} />
+            <div key={step.step}>
+              <button
+                onClick={() => step.tool ? toggleExpand(step.step) : null}
+                className={cn(
+                  "flex items-start gap-2.5 w-full text-left rounded-md px-2 py-1.5 transition-colors",
+                  step.tool ? "hover:bg-secondary/50 cursor-pointer" : "cursor-default",
+                  isExpanded && "bg-secondary/30"
                 )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-xs text-foreground/80">{step.action}</span>
-                {step.detail && (
-                  <span className="text-[10px] text-muted-foreground ml-1.5 font-mono truncate">
-                    — {step.detail}
-                  </span>
+              >
+                <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
+                  {isLast ? (
+                    <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
+                  ) : (
+                    <StepIcon className={cn("w-3 h-3", config.color)} />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs text-foreground/80 font-medium">{step.action}</span>
+                    {step.tool && (
+                      <code className="text-[9px] font-mono text-muted-foreground/50 bg-secondary/80 px-1 py-0.5 rounded">{step.tool}</code>
+                    )}
+                  </div>
+                  {step.detail && (
+                    <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">
+                      {step.detail}
+                    </span>
+                  )}
+                </div>
+                {step.tool && (
+                  <Code2 className={cn("w-3 h-3 text-muted-foreground/30 shrink-0 mt-1.5 transition-transform", isExpanded && "text-primary/50")} />
                 )}
-              </div>
+              </button>
+
+              {isExpanded && matchingTool && (
+                <div className="ml-9 mt-1 mb-2 bg-secondary/20 rounded-lg border border-border/40 overflow-hidden text-[10px] font-mono">
+                  <div className="px-3 py-2 border-b border-border/30">
+                    <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Input</span>
+                    <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[100px] overflow-y-auto leading-relaxed">{formatToolInput(matchingTool.input)}</pre>
+                  </div>
+                  {matchingTool.result && matchingTool.result !== "Completed" && (
+                    <div className="px-3 py-2">
+                      <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Result</span>
+                      <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[150px] overflow-y-auto leading-relaxed">{formatToolResult(matchingTool.result)}</pre>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}
@@ -109,13 +190,16 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
             <p className="text-xs text-muted-foreground">{description}</p>
           </div>
         </div>
-        <button
-          onClick={clearChat}
-          className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-          title="Clear session"
-        >
-          <RefreshCcw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground/40 font-mono">gitclaw 1.1.0</span>
+          <button
+            onClick={clearChat}
+            className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+            title="Clear session"
+          >
+            <RefreshCcw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -125,8 +209,11 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
                <Bot className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-xl font-bold text-foreground mb-2 font-serif">How can I help?</h3>
-            <p className="text-muted-foreground mb-8 text-sm">
-              I have access to external tools and the database. I can search, scrape, and analyze information.
+            <p className="text-muted-foreground mb-2 text-sm">
+              I have access to real tools — web search, page scraping, the investor database, and email.
+            </p>
+            <p className="text-muted-foreground/60 mb-8 text-xs">
+              Every tool call, search query, and database operation will be shown in real-time.
             </p>
             <div className="flex flex-wrap gap-2 justify-center">
               {starters.map((starter, i) => (
@@ -158,15 +245,16 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
               )}
 
               <div className={cn(
-                "rounded-2xl px-5 py-4",
+                "rounded-2xl px-5 py-4 min-w-0",
                 msg.role === "user"
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-card border border-border text-foreground"
+                  : "bg-card border border-border text-foreground flex-1"
               )}>
                 {msg.role === "assistant" && msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
-                  <ThinkingTimeline
+                  <ToolActivityTimeline
                     steps={msg.thinkingSteps}
                     isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
+                    toolDetails={msg.tools || []}
                   />
                 )}
 
@@ -174,7 +262,7 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
                   "prose max-w-none prose-sm",
                   msg.role === "user"
                     ? "prose-p:text-primary-foreground text-primary-foreground prose-headings:text-primary-foreground"
-                    : "prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary"
+                    : "prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1 prose-code:rounded"
                 )}>
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
                     {msg.content}
@@ -185,7 +273,7 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
           ))
         )}
 
-        {isStreaming && messages.length > 0 && !messages[messages.length - 1]?.content && (
+        {isStreaming && messages.length > 0 && !messages[messages.length - 1]?.content && !(messages[messages.length - 1]?.thinkingSteps?.length) && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground pl-12">
             <Loader2 className="w-3 h-3 animate-spin" />
             <span>Agent is working...</span>
@@ -222,7 +310,7 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
           )}
         </form>
         <div className="text-center mt-2">
-           <span className="text-[10px] text-muted-foreground/50 font-mono">Model: claude-sonnet-4</span>
+           <span className="text-[10px] text-muted-foreground/50 font-mono">Model: claude-sonnet-4 · gitclaw 1.1.0</span>
         </div>
       </div>
     </div>
