@@ -5,14 +5,8 @@ input_schema:
   properties:
     sql:
       type: string
-      description: SQL INSERT or UPDATE statement
-    params:
-      type: array
-      items:
-        type: string
-      description: Parameter values for $1, $2, etc. placeholders
+      description: SQL INSERT or UPDATE statement with values inline
   required: [sql]
 implementation:
-  type: script
-  path: scripts/write-database.sh
+  script: scripts/write-database.sh
   runtime: bash

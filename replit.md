@@ -15,7 +15,7 @@ Two-agent fundraising intelligence system for Lyzr's Series B round. Features an
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
-- **Agent runtime**: gitclaw SDK (`query()`, `tool()`) — git-native agent framework
+- **Agent runtime**: gitclaw SDK (`query()`) — git-native agent framework
 - **Agent spec**: gitagent v0.1.0 — framework-agnostic agent standard
 - **LLM**: Anthropic Claude Sonnet via gitclaw multi-provider support
 - **Frontend**: React + Vite, Tailwind CSS (dark theme)
@@ -30,34 +30,32 @@ workspace/
 │   │   ├── SOUL.md            # Agent identity/persona
 │   │   ├── RULES.md           # Hard constraints
 │   │   ├── DUTIES.md          # Segregation of duties / responsibilities
-│   │   ├── tools/             # Declarative YAML tool definitions
+│   │   ├── tools/             # Declarative YAML tool definitions + scripts
 │   │   │   ├── search-google.yaml
 │   │   │   ├── scrape-webpage.yaml
 │   │   │   ├── query-database.yaml
 │   │   │   ├── write-database.yaml
-│   │   │   └── send-email.yaml
+│   │   │   ├── send-email.yaml
+│   │   │   └── scripts/       # Bash scripts executed by gitclaw tool-loader
+│   │   │       ├── search-google.sh   # Serper API via curl
+│   │   │       ├── scrape-webpage.sh  # Firecrawl API via curl
+│   │   │       ├── query-database.sh  # psql read-only queries
+│   │   │       ├── write-database.sh  # psql INSERT/UPDATE
+│   │   │       └── send-email.sh      # Instantly API via curl
 │   │   ├── knowledge/         # Lyzr business model, customers, target firms
 │   │   ├── skills/            # Research, scoring, database skills (SKILL.md + frontmatter)
 │   │   ├── memory/            # Git-backed persistence (MEMORY.md)
-│   │   ├── hooks/             # Lifecycle hooks (hooks.yaml)
+│   │   ├── hooks/             # Lifecycle hooks (hooks.yaml + scripts/)
+│   │   │   ├── hooks.yaml     # pre_tool_use, post_response events
+│   │   │   └── scripts/       # Hook scripts (log-action.sh, save-memory.sh)
 │   │   └── .gitagent/         # Runtime state (gitignored)
-│   └── peter/                 # Peter Outreach agent
-│       ├── agent.yaml
-│       ├── SOUL.md            # board.ai persona
-│       ├── RULES.md           # Compliance rules (never mention fundraising)
-│       ├── DUTIES.md
-│       ├── tools/             # Same tool set as analyst
-│       ├── knowledge/         # Email templates, investment memo template
-│       ├── skills/            # Email crafting, follow-ups, memos
-│       ├── memory/
-│       ├── hooks/
-│       └── .gitagent/
+│   └── peter/                 # Peter Outreach agent (same structure)
 ├── artifacts/
 │   ├── api-server/            # Express API server
 │   │   └── src/
 │   │       ├── routes/        # dashboard, investors, emails, agents, activity
 │   │       └── lib/
-│   │           └── agent-engine.ts  # gitclaw SDK integration (query + tool)
+│   │           └── agent-engine.ts  # Thin gitclaw query() wrapper (no tool() calls)
 │   └── peter/                 # React frontend (Vite)
 │       └── src/
 │           ├── pages/         # Dashboard, Investors, Analyst, Peter, Campaigns, Architecture
@@ -92,17 +90,36 @@ Agents follow the **gitagent spec v0.1.0** — each agent is a git-native direct
 - `SOUL.md` — identity/personality
 - `RULES.md` — hard behavioral constraints
 - `DUTIES.md` — segregation of duties / responsibilities
-- `tools/*.yaml` — declarative tool definitions
+- `tools/*.yaml` — declarative tool definitions with `implementation.script`/`implementation.runtime`
+- `tools/scripts/*.sh` — real bash scripts executed by gitclaw's tool-loader (receive JSON on stdin, output on stdout)
 - `skills/*/SKILL.md` — composable skill modules with YAML frontmatter
 - `knowledge/` — reference documents with index.yaml
 - `memory/MEMORY.md` — git-committed persistent memory
-- `hooks/hooks.yaml` — lifecycle event handlers
+- `hooks/hooks.yaml` — lifecycle event handlers (pre_tool_use, post_response)
 
-Runtime uses **gitclaw SDK** (`import { query, tool } from "gitclaw"`):
-- `tool()` defines custom tools: search-google, scrape-webpage, query-database, write-database, send-email
-- `query()` runs agents with streaming (`AsyncGenerator<GCMessage>`)
-- Message types: `delta`, `tool_use`, `tool_result`, `assistant`, `system`
-- `replaceBuiltinTools: true` replaces gitclaw's default tools (cli, read, write, memory) with our custom ones
+### How Tools Work (gitclaw native pipeline)
+
+The agent-engine.ts is a **thin wrapper** around gitclaw's `query()` SDK. It does NOT define tools manually. Instead:
+
+1. `query()` is called with `replaceBuiltinTools: true` (removes cli/read/write/memory built-ins)
+2. gitclaw's internal `loadDeclarativeTools()` reads `tools/*.yaml` from the agent directory
+3. For each tool YAML with `implementation.script`, gitclaw spawns the bash script
+4. Scripts receive tool args as JSON on stdin and return results on stdout
+5. Tool results stream back through `query()` as `GCMessage` events
+
+This is the gitclaw-native way — tools are defined as YAML+scripts in the git repo, not as inline code.
+
+### Hook Event Names (gitclaw runtime)
+
+gitclaw uses: `on_session_start`, `pre_tool_use`, `post_response`, `on_error`
+
+### SSE Message Contract
+
+Backend maps gitclaw `GCMessage` types to SSE events:
+- `delta` → `{type:"delta", delta: content}`
+- `tool_use` → `{type:"tool_use", name, input}`
+- `tool_result` → `{type:"tool_result", name, result}`
+- `system` (error subtype) → `{type:"error", message}`
 
 ## Key Commands
 
@@ -110,3 +127,4 @@ Runtime uses **gitclaw SDK** (`import { query, tool } from "gitclaw"`):
 - `pnpm --filter @workspace/db run push` — Push DB schema changes
 - `pnpm --filter @workspace/api-server run dev` — Start API server
 - `pnpm --filter @workspace/peter run dev` — Start frontend dev server
+- `gitagent validate` — Validate agent spec compliance (run from agent directory)

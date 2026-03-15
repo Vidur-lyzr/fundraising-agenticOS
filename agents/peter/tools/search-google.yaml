@@ -8,6 +8,5 @@ input_schema:
       description: The search query
   required: [query]
 implementation:
-  type: script
-  path: scripts/search-google.sh
+  script: scripts/search-google.sh
   runtime: bash

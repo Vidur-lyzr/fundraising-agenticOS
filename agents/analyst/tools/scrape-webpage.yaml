@@ -8,6 +8,5 @@ input_schema:
       description: The URL to scrape
   required: [url]
 implementation:
-  type: script
-  path: scripts/scrape-webpage.sh
+  script: scripts/scrape-webpage.sh
   runtime: bash

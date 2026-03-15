@@ -8,6 +8,5 @@ input_schema:
       description: SQL SELECT query to execute
   required: [sql]
 implementation:
-  type: script
-  path: scripts/query-database.sh
+  script: scripts/query-database.sh
   runtime: bash

@@ -17,6 +17,5 @@ input_schema:
       description: Sender email (defaults to peter@board.ai)
   required: [to, subject, body]
 implementation:
-  type: script
-  path: scripts/send-email.sh
+  script: scripts/send-email.sh
   runtime: bash
