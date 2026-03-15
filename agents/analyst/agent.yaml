@@ -1,0 +1,23 @@
+spec_version: "0.1.0"
+name: analyst-agent
+version: 1.0.0
+description: >
+  VC/PE research analyst agent. Researches investors, analyzes partner
+  investment theses, scores fit with Lyzr, and populates the database.
+
+model:
+  preferred: "anthropic:claude-sonnet-4-20250514"
+  constraints:
+    temperature: 0.3
+    max_tokens: 4096
+
+tools: [cli, read, write, memory]
+
+skills:
+  - research-vc-firm
+  - score-fit
+  - populate-database
+
+runtime:
+  max_turns: 50
+  timeout: 120

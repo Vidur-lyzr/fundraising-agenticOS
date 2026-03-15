@@ -1,22 +1,31 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Peter fundraising agent system API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: dashboard
+    description: Dashboard statistics
+  - name: investors
+    description: Investor database operations
+  - name: emails
+    description: Email management
+  - name: agents
+    description: Agent chat and file browsing
+  - name: activity
+    description: Agent activity log
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,245 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /investors:
+    get:
+      operationId: listInvestors
+      tags: [investors]
+      summary: List all investors
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: tier
+          in: query
+          schema:
+            type: integer
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: List of investors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Investor"
+
+  /investors/{id}:
+    get:
+      operationId: getInvestor
+      tags: [investors]
+      summary: Get single investor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Investor detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Investor"
+        "404":
+          description: Not found
+    put:
+      operationId: updateInvestor
+      tags: [investors]
+      summary: Update investor record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInvestor"
+      responses:
+        "200":
+          description: Updated investor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Investor"
+
+  /emails:
+    get:
+      operationId: listEmails
+      tags: [emails]
+      summary: List all emails
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: investorId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of emails
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Email"
+
+  /emails/{investorId}:
+    get:
+      operationId: getEmailsByInvestor
+      tags: [emails]
+      summary: Get emails for a specific investor
+      parameters:
+        - name: investorId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Emails for investor
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Email"
+
+  /emails/{emailId}/send:
+    post:
+      operationId: sendEmail
+      tags: [emails]
+      summary: Send a draft email
+      parameters:
+        - name: emailId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Email"
+
+  /agent/analyst/chat:
+    post:
+      operationId: chatWithAnalyst
+      tags: [agents]
+      summary: Chat with the Analyst agent (SSE stream)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentChatRequest"
+      responses:
+        "200":
+          description: SSE stream of agent responses
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /agent/peter/chat:
+    post:
+      operationId: chatWithPeter
+      tags: [agents]
+      summary: Chat with Peter agent (SSE stream)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentChatRequest"
+      responses:
+        "200":
+          description: SSE stream of agent responses
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /agent/{agentName}/files:
+    get:
+      operationId: getAgentFiles
+      tags: [agents]
+      summary: Browse agent file system
+      parameters:
+        - name: agentName
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [analyst, peter]
+      responses:
+        "200":
+          description: Agent file tree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentFileTree"
+
+  /activity:
+    get:
+      operationId: getActivity
+      tags: [activity]
+      summary: Get recent agent activity
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: agent
+          in: query
+          schema:
+            type: string
+            enum: [analyst, peter]
+      responses:
+        "200":
+          description: Activity log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +282,230 @@ components:
       required:
         - status
 
+    DashboardStats:
+      type: object
+      properties:
+        totalInvestors:
+          type: integer
+        researchedCount:
+          type: integer
+        emailsSent:
+          type: integer
+        emailsOpened:
+          type: integer
+        emailsReplied:
+          type: integer
+        meetingsScheduled:
+          type: integer
+        averageFitScore:
+          type: number
+        pipelineStages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PipelineStage"
+      required:
+        - totalInvestors
+        - researchedCount
+        - emailsSent
+        - emailsOpened
+        - emailsReplied
+        - meetingsScheduled
+        - averageFitScore
+        - pipelineStages
+
+    PipelineStage:
+      type: object
+      properties:
+        stage:
+          type: string
+        count:
+          type: integer
+      required:
+        - stage
+        - count
+
+    Investor:
+      type: object
+      properties:
+        id:
+          type: integer
+        firmName:
+          type: string
+        firmType:
+          type: string
+        firmTier:
+          type: integer
+        partnerName:
+          type: string
+        partnerTitle:
+          type: ["string", "null"]
+        partnerEmail:
+          type: ["string", "null"]
+        partnerLinkedin:
+          type: ["string", "null"]
+        partnerTwitter:
+          type: ["string", "null"]
+        investmentThesis:
+          type: ["string", "null"]
+        recentPosts:
+          type: ["string", "null"]
+        portfolioCompanies:
+          type: ["string", "null"]
+        focusAreas:
+          type: ["string", "null"]
+        lyzrFitScore:
+          type: ["number", "null"]
+        fitRationale:
+          type: ["string", "null"]
+        researchStatus:
+          type: string
+        outreachStatus:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - firmName
+        - firmType
+        - firmTier
+        - partnerName
+        - researchStatus
+        - outreachStatus
+        - createdAt
+        - updatedAt
+
+    UpdateInvestor:
+      type: object
+      properties:
+        firmName:
+          type: string
+        firmType:
+          type: string
+        firmTier:
+          type: integer
+        partnerName:
+          type: string
+        partnerTitle:
+          type: ["string", "null"]
+        partnerEmail:
+          type: ["string", "null"]
+        partnerLinkedin:
+          type: ["string", "null"]
+        partnerTwitter:
+          type: ["string", "null"]
+        investmentThesis:
+          type: ["string", "null"]
+        recentPosts:
+          type: ["string", "null"]
+        portfolioCompanies:
+          type: ["string", "null"]
+        focusAreas:
+          type: ["string", "null"]
+        lyzrFitScore:
+          type: ["number", "null"]
+        fitRationale:
+          type: ["string", "null"]
+        researchStatus:
+          type: string
+        outreachStatus:
+          type: string
+
+    Email:
+      type: object
+      properties:
+        id:
+          type: integer
+        investorId:
+          type: integer
+        emailType:
+          type: string
+        subject:
+          type: ["string", "null"]
+        body:
+          type: ["string", "null"]
+        sentAt:
+          type: ["string", "null"]
+        openedAt:
+          type: ["string", "null"]
+        repliedAt:
+          type: ["string", "null"]
+        instantlyCampaignId:
+          type: ["string", "null"]
+        status:
+          type: string
+        investorName:
+          type: ["string", "null"]
+        firmName:
+          type: ["string", "null"]
+      required:
+        - id
+        - investorId
+        - emailType
+        - status
+
+    AgentChatRequest:
+      type: object
+      properties:
+        message:
+          type: string
+        sessionId:
+          type: string
+      required:
+        - message
+
+    AgentFileTree:
+      type: object
+      properties:
+        name:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileNode"
+      required:
+        - name
+        - files
+
+    FileNode:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        type:
+          type: string
+          enum: [file, directory]
+        content:
+          type: ["string", "null"]
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileNode"
+      required:
+        - name
+        - path
+        - type
+
+    ActivityEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        agent:
+          type: string
+        action:
+          type: string
+        details:
+          type: ["string", "null"]
+        investorId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - agent
+        - action
+        - createdAt

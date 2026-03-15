@@ -35,6 +35,7 @@ const allowlist = [
   "xlsx",
   "zod",
   "zod-validation-error",
+  "@anthropic-ai/sdk",
 ];
 
 async function buildAll() {

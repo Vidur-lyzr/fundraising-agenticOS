@@ -1,0 +1,19 @@
+packages:
+  "framer-motion": "For fluid animations, page transitions, and interactive element states"
+  "lucide-react": "For beautiful, consistent iconography across the application"
+  "date-fns": "For formatting timestamps and activity log dates reliably"
+  "recharts": "To visualize the investor pipeline funnel on the dashboard"
+  "react-markdown": "To render Markdown content in the AI agent chat interfaces"
+  "remark-gfm": "To support GitHub Flavored Markdown (tables, lists) in agent chat"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility to merge tailwind classes without style conflicts"
+
+images:
+  - path: "artifacts/peter/public/images/peter-logo.png"
+    description: "Minimalist, sleek tech logo featuring the letter P combined with an abstract geometric node or spark, monochromatic bright blue on a dark transparent background, suitable for a dark-mode intelligence dashboard."
+    aspect_ratio: "1:1"
+
+notes:
+  - The application defaults to dark mode per the design requirements (Bloomberg terminal meets SaaS).
+  - SSE chat is implemented using native fetch and ReadableStream parsing, bypassing standard mutations for real-time tokens.
+  - Using generated hooks from @workspace/api-client-react where possible, combined with custom TanStack query configurations for missing hooks if any.

@@ -1,0 +1,5 @@
+hooks:
+  before_response:
+    - save_memory
+  after_tool_use:
+    - log_action

@@ -1,0 +1,25 @@
+spec_version: "0.1.0"
+name: peter-agent
+version: 1.0.0
+description: >
+  Outreach agent "Peter" powered by board.ai persona. Crafts highly personalized
+  email sequences to investors based on research data. Manages follow-ups
+  and engagement tracking.
+
+model:
+  preferred: "anthropic:claude-sonnet-4-20250514"
+  constraints:
+    temperature: 0.5
+    max_tokens: 4096
+
+tools: [cli, read, write, memory]
+
+skills:
+  - craft-opening-email
+  - craft-followup
+  - build-investment-memo
+  - read-database
+
+runtime:
+  max_turns: 30
+  timeout: 120
