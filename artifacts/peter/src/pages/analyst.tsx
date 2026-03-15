@@ -54,6 +54,50 @@ function formatToolInput(input: string): string {
   }
 }
 
+function StreamingPlaceholder() {
+  const phases = [
+    "Connecting to agent...",
+    "Reading context...",
+    "Analyzing your request...",
+    "Preparing tools...",
+  ];
+  const [phase, setPhase] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setPhase((p) => (p + 1) % phases.length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="border-l-2 border-primary/20 ml-1 pl-4 py-2">
+      <div className="flex items-center gap-2.5">
+        <div className="w-5 h-5 rounded flex items-center justify-center bg-primary/10">
+          <Loader2 className="w-3 h-3 animate-spin text-primary" />
+        </div>
+        <motion.span
+          key={phase}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-xs font-medium text-foreground/60"
+        >
+          {phases[phase]}
+        </motion.span>
+      </div>
+      <div className="flex gap-1 mt-2 ml-7">
+        {[0, 1, 2].map((i) => (
+          <motion.div
+            key={i}
+            className="w-1.5 h-1.5 rounded-full bg-primary/30"
+            animate={{ opacity: [0.3, 1, 0.3] }}
+            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function LiveStepFeed({ steps, isActive, toolDetails }: {
   steps: ThinkingStep[];
   isActive: boolean;
@@ -289,11 +333,8 @@ export default function AgentConsole() {
                               {msg.content}
                             </ReactMarkdown>
                           </div>
-                        ) : isStreaming && messages[messages.length - 1]?.id === msg.id ? (
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            <span>Agent is working...</span>
-                          </div>
+                        ) : isStreaming && messages[messages.length - 1]?.id === msg.id && (!msg.thinkingSteps || msg.thinkingSteps.length === 0) ? (
+                          <StreamingPlaceholder />
                         ) : null}
                       </div>
                     </div>

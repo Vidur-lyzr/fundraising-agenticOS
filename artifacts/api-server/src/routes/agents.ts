@@ -61,13 +61,16 @@ router.post("/agent/analyst/chat", async (req, res): Promise<void> => {
 
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache",
+    "Cache-Control": "no-cache, no-transform",
     "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
   });
+  res.flushHeaders();
 
   try {
     for await (const event of streamAgentChat("analyst", body.data.message, body.data.sessionId)) {
       res.write(`data: ${JSON.stringify(event)}\n\n`);
+      if (typeof (res as any).flush === "function") (res as any).flush();
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
@@ -86,13 +89,16 @@ router.post("/agent/peter/chat", async (req, res): Promise<void> => {
 
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache",
+    "Cache-Control": "no-cache, no-transform",
     "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
   });
+  res.flushHeaders();
 
   try {
     for await (const event of streamAgentChat("peter", body.data.message, body.data.sessionId)) {
       res.write(`data: ${JSON.stringify(event)}\n\n`);
+      if (typeof (res as any).flush === "function") (res as any).flush();
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
