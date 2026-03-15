@@ -1,12 +1,10 @@
 id: daily-vc-discovery
 prompt: >
-  Run the @deep-research skill flow for 5 new venture capital firms.
-  First use query-database to get all existing firm names to avoid duplicates.
-  Then search for 5 new VC firms that invest in AI, enterprise SaaS, developer tools,
-  or compliance tech at Series A/B stage.
-  For each new firm, trigger @deep-research with the firm name as the target.
-  Set source to 'scheduled_discovery' for all new records.
-cron: "0 9 * * *"
+  Run the @deep-research skill flow for 5 new venture capital firms. First use query-database to get all existing firm
+  names to avoid duplicates. Then search for 5 new VC firms that invest in AI, enterprise SaaS, developer tools, or
+  compliance tech at Series A/B stage. For each new firm, trigger @deep-research with the firm name as the target. Set
+  source to 'scheduled_discovery' for all new records.
+cron: 0 9 * * *
 mode: repeat
-enabled: false
-createdAt: "2026-03-15T00:00:00Z"
+enabled: true
+createdAt: '2026-03-15T00:00:00Z'

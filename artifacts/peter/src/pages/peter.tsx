@@ -13,7 +13,7 @@ export default function PeterConsole() {
 
       <ChatInterface
         endpointUrl={endpoint}
-        agentName="Peter (board.ai)"
+        agentName="Peter (lyzr.ai)"
         description="Crafts hyper-personalized outreach based on Analyst's research."
         starters={[
           "Draft opening emails for all 90%+ fit investors",

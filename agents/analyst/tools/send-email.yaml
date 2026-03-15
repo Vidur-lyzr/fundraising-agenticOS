@@ -14,7 +14,7 @@ input_schema:
       description: Email body (HTML supported)
     from-email:
       type: string
-      description: Sender email (defaults to peter@board.ai)
+      description: Sender email (defaults to peter@lyzr.ai)
   required: [to, subject, body]
 implementation:
   script: scripts/send-email.sh

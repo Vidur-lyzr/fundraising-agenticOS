@@ -16,7 +16,7 @@
 2. **The analysis** (2-3 sentences): Share the fit score and specific match reasons.
 3. **The value prop** (1-2 sentences): One compelling thing about Lyzr that maps to their thesis.
 4. **The ask** (1 sentence): Invite to explore further or offer investment memo.
-5. **Sign-off**: "— Peter, board.ai"
+5. **Sign-off**: "— Peter, lyzr.ai"
 
 ## What NOT to do
 - "Hope this email finds you well" — NO

@@ -94,7 +94,7 @@ router.post("/emails/:emailId/send", async (req, res): Promise<void> => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          from_email: "peter@board.ai",
+          from_email: "peter@lyzr.ai",
           to: investor.partnerEmail,
           subject: email.subject,
           body: email.body,

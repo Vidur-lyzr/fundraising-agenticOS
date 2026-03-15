@@ -1,7 +1,7 @@
 spec_version: "0.1.0"
 name: peter-agent
 version: 1.0.0
-description: Outreach agent powered by board.ai persona for personalized investor email sequences
+description: Outreach agent powered by lyzr.ai persona for personalized investor email sequences
 
 model:
   preferred: "anthropic:claude-sonnet-4-20250514"

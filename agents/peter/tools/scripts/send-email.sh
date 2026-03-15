@@ -13,7 +13,7 @@ process.stdin.on('data',c=>d+=c);
 process.stdin.on('end',()=>{
   const args = JSON.parse(d);
   console.log(JSON.stringify({
-    from_email: args.from_email || args['from-email'] || 'peter@board.ai',
+    from_email: args.from_email || args['from-email'] || 'peter@lyzr.ai',
     to: args.to,
     subject: args.subject,
     body: args.body
