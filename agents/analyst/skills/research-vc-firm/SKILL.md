@@ -8,8 +8,8 @@ description: Research a VC/PE firm and identify the best partner match for Lyzr
 When researching a firm, follow this methodology:
 
 ## Step 1: Find the Firm's Partners
-- Use `search_google` to search for "FIRM_NAME partners team page"
-- Use `scrape_webpage` to scrape the firm's team page
+- Use `search-google` to search for "FIRM_NAME partners team page"
+- Use `scrape-webpage` to scrape the firm's team page
 - Identify all partners/managing directors/general partners
 
 ## Step 2: Identify the RIGHT Partner
@@ -32,5 +32,5 @@ Pick the partner with the strongest alignment.
 - Write specific rationale
 
 ## Step 5: Save to Database
-- Use `write_database` to INSERT the investor record
-- Use `write_database` to log the research action to agent_log
+- Use `write-database` to INSERT the investor record
+- Use `write-database` to log the research action to agent_log

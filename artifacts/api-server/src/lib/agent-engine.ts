@@ -10,7 +10,7 @@ function getAgentDir(agentName: string): string {
 
 function buildTools(): GCToolDefinition[] {
   const searchGoogle = tool(
-    "search_google",
+    "search-google",
     "Search Google for information about a VC firm, partner, investment thesis, etc. Returns search results with titles, URLs, and snippets.",
     {
       properties: {
@@ -33,7 +33,7 @@ function buildTools(): GCToolDefinition[] {
   );
 
   const scrapeWebpage = tool(
-    "scrape_webpage",
+    "scrape-webpage",
     "Scrape and extract content from a webpage URL. Returns the page content in markdown format.",
     {
       properties: {
@@ -57,7 +57,7 @@ function buildTools(): GCToolDefinition[] {
   );
 
   const queryDatabase = tool(
-    "query_database",
+    "query-database",
     "Run a read-only SQL query against the PostgreSQL database. Use for reading investor data, emails, activity logs.",
     {
       properties: {
@@ -68,7 +68,7 @@ function buildTools(): GCToolDefinition[] {
     async (args) => {
       const sqlUpper = (args.sql as string).trim().toUpperCase();
       if (!sqlUpper.startsWith("SELECT") && !sqlUpper.startsWith("WITH")) {
-        return { text: JSON.stringify({ error: "Only SELECT and WITH queries are allowed. Use write_database for mutations." }) };
+        return { text: JSON.stringify({ error: "Only SELECT and WITH queries are allowed. Use write-database for mutations." }) };
       }
       const { pool } = await import("@workspace/db");
       const result = await pool.query(args.sql);
@@ -77,7 +77,7 @@ function buildTools(): GCToolDefinition[] {
   );
 
   const writeDatabase = tool(
-    "write_database",
+    "write-database",
     "Execute an INSERT or UPDATE SQL statement against the PostgreSQL database.",
     {
       properties: {
@@ -95,7 +95,7 @@ function buildTools(): GCToolDefinition[] {
   );
 
   const sendEmail = tool(
-    "send_email",
+    "send-email",
     "Send an email via the Instantly API.",
     {
       properties: {

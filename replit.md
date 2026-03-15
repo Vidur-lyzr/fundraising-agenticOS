@@ -31,11 +31,11 @@ workspace/
 │   │   ├── RULES.md           # Hard constraints
 │   │   ├── DUTIES.md          # Segregation of duties / responsibilities
 │   │   ├── tools/             # Declarative YAML tool definitions
-│   │   │   ├── search_google.yaml
-│   │   │   ├── scrape_webpage.yaml
-│   │   │   ├── query_database.yaml
-│   │   │   ├── write_database.yaml
-│   │   │   └── send_email.yaml
+│   │   │   ├── search-google.yaml
+│   │   │   ├── scrape-webpage.yaml
+│   │   │   ├── query-database.yaml
+│   │   │   ├── write-database.yaml
+│   │   │   └── send-email.yaml
 │   │   ├── knowledge/         # Lyzr business model, customers, target firms
 │   │   ├── skills/            # Research, scoring, database skills (SKILL.md + frontmatter)
 │   │   ├── memory/            # Git-backed persistence (MEMORY.md)
@@ -99,7 +99,7 @@ Agents follow the **gitagent spec v0.1.0** — each agent is a git-native direct
 - `hooks/hooks.yaml` — lifecycle event handlers
 
 Runtime uses **gitclaw SDK** (`import { query, tool } from "gitclaw"`):
-- `tool()` defines custom tools: search_google, scrape_webpage, query_database, write_database, send_email
+- `tool()` defines custom tools: search-google, scrape-webpage, query-database, write-database, send-email
 - `query()` runs agents with streaming (`AsyncGenerator<GCMessage>`)
 - Message types: `delta`, `tool_use`, `tool_result`, `assistant`, `system`
 - `replaceBuiltinTools: true` replaces gitclaw's default tools (cli, read, write, memory) with our custom ones

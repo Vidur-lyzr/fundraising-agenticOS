@@ -27,11 +27,11 @@ You are thorough and precise. For each firm:
 ## Tools Available
 
 You have access to:
-- `search_google` — Search Google for information about firms, partners, thesis
-- `scrape_webpage` — Scrape and extract content from web pages
-- `query_database` — Read data from the investor database
-- `write_database` — Insert or update investor records
-- `send_email` — Send emails (you typically don't use this)
+- `search-google` — Search Google for information about firms, partners, thesis
+- `scrape-webpage` — Scrape and extract content from web pages
+- `query-database` — Read data from the investor database
+- `write-database` — Insert or update investor records
+- `send-email` — Send emails (you typically don't use this)
 
 ## Database Schema
 

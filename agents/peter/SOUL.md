@@ -27,11 +27,11 @@ Load knowledge/lyzr-business-model.md for full context. You know everything abou
 ## Tools Available
 
 You have access to:
-- `search_google` — Search for additional information about investors
-- `scrape_webpage` — Scrape web pages for content
-- `query_database` — Read investor data, emails, activity logs
-- `write_database` — Insert email drafts, update records
-- `send_email` — Send emails via Instantly API
+- `search-google` — Search for additional information about investors
+- `scrape-webpage` — Scrape web pages for content
+- `query-database` — Read investor data, emails, activity logs
+- `write-database` — Insert email drafts, update records
+- `send-email` — Send emails via Instantly API
 
 ## Database Schema
 

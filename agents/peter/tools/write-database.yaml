@@ -1,6 +1,7 @@
-name: write_database
+name: write-database
 description: Execute an INSERT or UPDATE SQL statement against the PostgreSQL database.
 input_schema:
+  type: object
   properties:
     sql:
       type: string
@@ -12,5 +13,6 @@ input_schema:
       description: Parameter values for $1, $2, etc. placeholders
   required: [sql]
 implementation:
-  runtime: node
-  handler: write_database
+  type: script
+  path: scripts/write-database.sh
+  runtime: bash

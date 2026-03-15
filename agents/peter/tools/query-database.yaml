@@ -1,0 +1,13 @@
+name: query-database
+description: Run a read-only SQL query against the PostgreSQL database.
+input_schema:
+  type: object
+  properties:
+    sql:
+      type: string
+      description: SQL SELECT query to execute
+  required: [sql]
+implementation:
+  type: script
+  path: scripts/query-database.sh
+  runtime: bash

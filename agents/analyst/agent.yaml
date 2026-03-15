@@ -1,9 +1,7 @@
 spec_version: "0.1.0"
 name: analyst-agent
 version: 1.0.0
-description: >
-  VC/PE research analyst agent. Researches investors, analyzes partner
-  investment theses, scores fit with Lyzr, and populates the database.
+description: VC/PE research analyst agent for Lyzr Series B investor research and scoring
 
 model:
   preferred: "anthropic:claude-sonnet-4-20250514"
@@ -11,7 +9,12 @@ model:
     temperature: 0.3
     max_tokens: 4096
 
-tools: [search_google, scrape_webpage, query_database, write_database, send_email]
+tools:
+  - search-google
+  - scrape-webpage
+  - query-database
+  - write-database
+  - send-email
 
 skills:
   - research-vc-firm
@@ -23,7 +26,10 @@ runtime:
   timeout: 120
 
 compliance:
-  risk_level: medium
-  human_in_the_loop: true
+  risk_tier: standard
+  supervision:
+    human_in_the_loop: conditional
+    kill_switch: true
   recordkeeping:
     audit_logging: true
+    log_format: structured_json

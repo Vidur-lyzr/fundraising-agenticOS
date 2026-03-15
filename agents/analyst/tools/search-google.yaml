@@ -1,0 +1,13 @@
+name: search-google
+description: Search Google for information about a VC firm, partner, investment thesis, etc.
+input_schema:
+  type: object
+  properties:
+    query:
+      type: string
+      description: The search query
+  required: [query]
+implementation:
+  type: script
+  path: scripts/search-google.sh
+  runtime: bash

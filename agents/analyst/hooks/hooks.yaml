@@ -1,5 +1,9 @@
 hooks:
-  before_response:
-    - save_memory
-  after_tool_use:
-    - log_action
+  pre_response:
+    - script: scripts/save-memory.sh
+      description: Save agent memory to git-committed storage
+      timeout: 5
+  post_tool_use:
+    - script: scripts/log-action.sh
+      description: Log tool invocation for audit trail
+      timeout: 5
