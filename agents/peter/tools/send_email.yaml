@@ -1,0 +1,25 @@
+name: send_email
+description: Send an email via the Instantly API.
+input_schema:
+  properties:
+    to:
+      type: string
+      description: Recipient email address
+    subject:
+      type: string
+      description: Email subject line
+    body:
+      type: string
+      description: Email body (HTML supported)
+    from_email:
+      type: string
+      description: Sender email (defaults to peter@board.ai)
+  required: [to, subject, body]
+implementation:
+  runtime: api
+  endpoint: https://api.instantly.ai/api/v2/emails/send
+  method: POST
+  auth:
+    header: Authorization
+    prefix: "Bearer "
+    env: INSTANTLY_API_KEY

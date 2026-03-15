@@ -1,0 +1,15 @@
+name: search_google
+description: Search Google for information about a VC firm, partner, investment thesis, etc. Returns search results with titles, URLs, and snippets.
+input_schema:
+  properties:
+    query:
+      type: string
+      description: The search query
+  required: [query]
+implementation:
+  runtime: api
+  endpoint: https://google.serper.dev/search
+  method: POST
+  auth:
+    header: X-API-KEY
+    env: SERPER_API_KEY

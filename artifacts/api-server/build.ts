@@ -36,6 +36,7 @@ const allowlist = [
   "zod",
   "zod-validation-error",
   "@anthropic-ai/sdk",
+  "gitclaw",
 ];
 
 async function buildAll() {

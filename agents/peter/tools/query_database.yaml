@@ -1,0 +1,11 @@
+name: query_database
+description: Run a read-only SQL query against the PostgreSQL database. Use for reading investor data, emails, activity logs.
+input_schema:
+  properties:
+    sql:
+      type: string
+      description: SQL SELECT query to execute
+  required: [sql]
+implementation:
+  runtime: node
+  handler: query_database

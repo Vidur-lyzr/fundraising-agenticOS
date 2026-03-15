@@ -11,7 +11,7 @@ model:
     temperature: 0.3
     max_tokens: 4096
 
-tools: [cli, read, write, memory]
+tools: [search_google, scrape_webpage, query_database, write_database, send_email]
 
 skills:
   - research-vc-firm
@@ -21,3 +21,9 @@ skills:
 runtime:
   max_turns: 50
   timeout: 120
+
+compliance:
+  risk_level: medium
+  human_in_the_loop: true
+  recordkeeping:
+    audit_logging: true

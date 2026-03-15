@@ -71,7 +71,7 @@ router.post("/agent/analyst/chat", async (req, res): Promise<void> => {
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    res.write(`data: ${JSON.stringify({ type: "error", data: { message } })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: "error", message })}\n\n`);
   }
 
   res.end();
@@ -96,7 +96,7 @@ router.post("/agent/peter/chat", async (req, res): Promise<void> => {
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    res.write(`data: ${JSON.stringify({ type: "error", data: { message } })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: "error", message })}\n\n`);
   }
 
   res.end();
