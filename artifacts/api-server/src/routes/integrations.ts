@@ -69,7 +69,7 @@ router.get("/integrations", (_req: Request, res: Response) => {
 });
 
 router.get("/composio/toolkits", async (_req: Request, res: Response) => {
-  const adapter = getComposioAdapter();
+  const adapter = await getComposioAdapter();
   if (!adapter) {
     res.status(503).json({ error: "Composio API key not configured" });
     return;
@@ -83,7 +83,7 @@ router.get("/composio/toolkits", async (_req: Request, res: Response) => {
 });
 
 router.get("/composio/connections", async (_req: Request, res: Response) => {
-  const adapter = getComposioAdapter();
+  const adapter = await getComposioAdapter();
   if (!adapter) {
     res.status(503).json({ error: "Composio API key not configured" });
     return;
@@ -97,7 +97,7 @@ router.get("/composio/connections", async (_req: Request, res: Response) => {
 });
 
 router.post("/composio/connect", async (req: Request, res: Response) => {
-  const adapter = getComposioAdapter();
+  const adapter = await getComposioAdapter();
   if (!adapter) {
     res.status(503).json({ error: "Composio API key not configured" });
     return;
@@ -128,7 +128,7 @@ router.post("/composio/connect", async (req: Request, res: Response) => {
 });
 
 router.delete("/composio/connections/:id", async (req: Request, res: Response) => {
-  const adapter = getComposioAdapter();
+  const adapter = await getComposioAdapter();
   if (!adapter) {
     res.status(503).json({ error: "Composio API key not configured" });
     return;
@@ -142,7 +142,7 @@ router.delete("/composio/connections/:id", async (req: Request, res: Response) =
 });
 
 router.get("/composio/tools/:toolkit", async (req: Request, res: Response) => {
-  const client = getComposioClient();
+  const client = await getComposioClient();
   if (!client) {
     res.status(503).json({ error: "Composio API key not configured" });
     return;

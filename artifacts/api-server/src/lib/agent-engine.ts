@@ -4,17 +4,42 @@ import { db, agentLogTable } from "@workspace/db";
 import path from "path";
 import { fileURLToPath } from "url";
 
-const gcPath = path.dirname(fileURLToPath(import.meta.resolve("gitclaw")));
+function resolveGcPath(): string {
+  try {
+    return path.dirname(fileURLToPath(import.meta.resolve("gitclaw")));
+  } catch {
+    return path.dirname(require.resolve("gitclaw"));
+  }
+}
 
-const { ComposioAdapter } = await import(path.join(gcPath, "composio", "adapter.js"));
-const { ComposioClient } = await import(path.join(gcPath, "composio", "client.js"));
+let _gcPath: string | null = null;
+function getGcPath(): string {
+  if (!_gcPath) _gcPath = resolveGcPath();
+  return _gcPath;
+}
 
-let composioAdapter: InstanceType<typeof ComposioAdapter> | null = null;
-let composioClient: InstanceType<typeof ComposioClient> | null = null;
+let _ComposioAdapter: any = null;
+let _ComposioClient: any = null;
 
-function getComposioAdapter() {
+async function loadComposioModules() {
+  const p = getGcPath();
+  if (!_ComposioAdapter) {
+    const adapterMod = await import(path.join(p, "composio", "adapter.js"));
+    _ComposioAdapter = adapterMod.ComposioAdapter;
+  }
+  if (!_ComposioClient) {
+    const clientMod = await import(path.join(p, "composio", "client.js"));
+    _ComposioClient = clientMod.ComposioClient;
+  }
+}
+
+let composioAdapter: any = null;
+let composioClient: any = null;
+
+async function getComposioAdapter() {
   if (!composioAdapter && process.env.COMPOSIO_API_KEY) {
-    composioAdapter = new ComposioAdapter({
+    await loadComposioModules();
+    composioAdapter = new _ComposioAdapter({
       apiKey: process.env.COMPOSIO_API_KEY,
       userId: "peter-agent",
     });
@@ -22,32 +47,42 @@ function getComposioAdapter() {
   return composioAdapter;
 }
 
-function getComposioClient() {
+async function getComposioClient() {
   if (!composioClient && process.env.COMPOSIO_API_KEY) {
-    composioClient = new ComposioClient(process.env.COMPOSIO_API_KEY);
+    await loadComposioModules();
+    composioClient = new _ComposioClient(process.env.COMPOSIO_API_KEY);
   }
   return composioClient;
 }
 
 export { getComposioAdapter, getComposioClient };
 
-const { startScheduler: _startScheduler, reloadSchedules: _reloadSchedules } =
-  await import(path.join(gcPath, "schedule-runner.js"));
-const { discoverSchedules: _discoverSchedules, updateScheduleMeta: _updateScheduleMeta } =
-  await import(path.join(gcPath, "schedules.js"));
-const {
-  discoverWorkflows: _discoverWorkflows,
-  loadFlowDefinition: _loadFlowDefinition,
-  saveFlowDefinition: _saveFlowDefinition,
-  deleteFlowDefinition: _deleteFlowDefinition,
-} = await import(path.join(gcPath, "workflows.js"));
-const {
-  discoverSkills: _discoverSkills,
-} = await import(path.join(gcPath, "skills.js"));
-const {
-  saveSchedule: _saveSchedule,
-  deleteSchedule: _deleteSchedule,
-} = await import(path.join(gcPath, "schedules.js"));
+let _gcModules: Record<string, any> | null = null;
+
+async function getGcModules() {
+  if (_gcModules) return _gcModules;
+  const p = getGcPath();
+  const [scheduleRunner, schedules, workflows, skills] = await Promise.all([
+    import(path.join(p, "schedule-runner.js")),
+    import(path.join(p, "schedules.js")),
+    import(path.join(p, "workflows.js")),
+    import(path.join(p, "skills.js")),
+  ]);
+  _gcModules = {
+    startScheduler: scheduleRunner.startScheduler,
+    reloadSchedules: scheduleRunner.reloadSchedules,
+    discoverSchedules: schedules.discoverSchedules,
+    updateScheduleMeta: schedules.updateScheduleMeta,
+    saveSchedule: schedules.saveSchedule,
+    deleteSchedule: schedules.deleteSchedule,
+    discoverWorkflows: workflows.discoverWorkflows,
+    loadFlowDefinition: workflows.loadFlowDefinition,
+    saveFlowDefinition: workflows.saveFlowDefinition,
+    deleteFlowDefinition: workflows.deleteFlowDefinition,
+    discoverSkills: skills.discoverSkills,
+  };
+  return _gcModules;
+}
 
 type ScheduleDefinition = {
   id: string;
@@ -105,7 +140,7 @@ export async function* streamAgentChat(
   yield { type: "thinking", step: ++stepCount, action: "Analyzing your request", category: "thinking" };
 
   let composioTools: GCToolDefinition[] = [];
-  const adapter = getComposioAdapter();
+  const adapter = await getComposioAdapter();
   if (adapter) {
     try {
       composioTools = await adapter.getToolsForQuery(message, 15);
@@ -242,7 +277,8 @@ export async function initScheduler(): Promise<void> {
   if (schedulerRunning) return;
   const agentDir = getAgentDir("analyst");
   try {
-    await _startScheduler({
+    const gc = await getGcModules();
+    await gc.startScheduler({
       agentDir,
       runPrompt: runAgentPrompt,
       broadcastToBrowsers: (msg: any) => {
@@ -265,7 +301,8 @@ export async function initScheduler(): Promise<void> {
 
 export async function reloadAgentSchedules(): Promise<void> {
   const agentDir = getAgentDir("analyst");
-  await _reloadSchedules({
+  const gc = await getGcModules();
+  await gc.reloadSchedules({
     agentDir,
     runPrompt: runAgentPrompt,
     broadcastToBrowsers: (msg: any) => {
@@ -283,51 +320,60 @@ export async function reloadAgentSchedules(): Promise<void> {
 
 export async function getSchedules(): Promise<ScheduleDefinition[]> {
   const agentDir = getAgentDir("analyst");
-  return _discoverSchedules(agentDir);
+  const gc = await getGcModules();
+  return gc.discoverSchedules(agentDir);
 }
 
 export async function updateScheduleStatus(id: string, updates: { enabled?: boolean; cron?: string }): Promise<void> {
   const agentDir = getAgentDir("analyst");
-  await _updateScheduleMeta(agentDir, id, updates);
+  const gc = await getGcModules();
+  await gc.updateScheduleMeta(agentDir, id, updates);
   await reloadAgentSchedules();
 }
 
 export async function getWorkflows(agentName: string): Promise<any[]> {
   const agentDir = getAgentDir(agentName);
-  return _discoverWorkflows(agentDir);
+  const gc = await getGcModules();
+  return gc.discoverWorkflows(agentDir);
 }
 
 export async function loadFlow(agentName: string, flowName: string): Promise<any> {
   const agentDir = getAgentDir(agentName);
   const filePath = path.join(agentDir, "workflows", `${flowName}.yaml`);
-  return _loadFlowDefinition(filePath);
+  const gc = await getGcModules();
+  return gc.loadFlowDefinition(filePath);
 }
 
 export async function saveFlow(agentName: string, flow: { name: string; description: string; steps: { skill: string; prompt: string; channel?: string }[] }): Promise<string> {
   const agentDir = getAgentDir(agentName);
-  return _saveFlowDefinition(agentDir, flow);
+  const gc = await getGcModules();
+  return gc.saveFlowDefinition(agentDir, flow);
 }
 
 export async function deleteFlow(agentName: string, flowName: string): Promise<void> {
   const agentDir = getAgentDir(agentName);
-  return _deleteFlowDefinition(agentDir, flowName);
+  const gc = await getGcModules();
+  return gc.deleteFlowDefinition(agentDir, flowName);
 }
 
 export async function getSkills(agentName: string): Promise<any[]> {
   const agentDir = getAgentDir(agentName);
-  return _discoverSkills(agentDir);
+  const gc = await getGcModules();
+  return gc.discoverSkills(agentDir);
 }
 
 export async function createSchedule(schedule: ScheduleDefinition): Promise<string> {
   const agentDir = getAgentDir("analyst");
-  const filePath = await _saveSchedule(agentDir, schedule);
+  const gc = await getGcModules();
+  const filePath = await gc.saveSchedule(agentDir, schedule);
   await reloadAgentSchedules();
   return filePath;
 }
 
 export async function removeSchedule(id: string): Promise<void> {
   const agentDir = getAgentDir("analyst");
-  await _deleteSchedule(agentDir, id);
+  const gc = await getGcModules();
+  await gc.deleteSchedule(agentDir, id);
   await reloadAgentSchedules();
 }
 
