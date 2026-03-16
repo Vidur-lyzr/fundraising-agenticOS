@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   Plug, CheckCircle2, XCircle, AlertTriangle, Loader2, ExternalLink,
   Unplug, RefreshCw, ChevronDown, ChevronRight, Search, Wrench,
+  LayoutGrid, List,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -84,6 +85,7 @@ export default function IntegrationsPage() {
   const [toolkitTools, setToolkitTools] = useState<Record<string, ComposioTool[]>>({});
   const [toolsLoading, setToolsLoading] = useState<string | null>(null);
   const [toolkitSearch, setToolkitSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -286,13 +288,37 @@ export default function IntegrationsPage() {
                     Managed through gitclaw's ComposioAdapter — connect to authenticate, then tools are injected into agent queries automatically.
                   </p>
                 </div>
-                <button
-                  onClick={loadToolkits}
-                  className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-                >
-                  <RefreshCw className={cn("w-3 h-3", toolkitsLoading && "animate-spin")} />
-                  Refresh
-                </button>
+                <div className="flex items-center gap-2">
+                  <div className="flex bg-secondary/50 rounded-lg p-0.5 border border-border/40">
+                    <button
+                      onClick={() => setViewMode("list")}
+                      className={cn(
+                        "p-1.5 rounded-md transition-all",
+                        viewMode === "list" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground/50 hover:text-muted-foreground"
+                      )}
+                      title="List view"
+                    >
+                      <List className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => setViewMode("grid")}
+                      className={cn(
+                        "p-1.5 rounded-md transition-all",
+                        viewMode === "grid" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground/50 hover:text-muted-foreground"
+                      )}
+                      title="Grid view"
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <button
+                    onClick={loadToolkits}
+                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                  >
+                    <RefreshCw className={cn("w-3 h-3", toolkitsLoading && "animate-spin")} />
+                    Refresh
+                  </button>
+                </div>
               </div>
 
               {toolkitsLoading ? (
@@ -302,25 +328,43 @@ export default function IntegrationsPage() {
               ) : (
                 <>
                   <p className="text-xs text-muted-foreground mb-2 font-medium">Recommended for Fundraising Intelligence</p>
-                  <div className="space-y-2 mb-6">
-                    {sortedPriority.map((tk, i) => (
-                      <ToolkitCard
-                        key={tk.slug}
-                        toolkit={tk}
-                        index={i}
-                        isConnected={connectedSlugs.has(tk.slug)}
-                        connection={connections.find(c => c.toolkitSlug === tk.slug)}
-                        isExpanded={expandedToolkit === tk.slug}
-                        tools={toolkitTools[tk.slug]}
-                        toolsLoading={toolsLoading === tk.slug}
-                        connectingSlug={connectingSlug}
-                        disconnectingId={disconnectingId}
-                        onToggle={() => toggleToolkit(tk.slug)}
-                        onConnect={() => handleConnect(tk.slug)}
-                        onDisconnect={(id) => handleDisconnect(id)}
-                      />
-                    ))}
-                  </div>
+                  {viewMode === "list" ? (
+                    <div className="space-y-2 mb-6">
+                      {sortedPriority.map((tk, i) => (
+                        <ToolkitCard
+                          key={tk.slug}
+                          toolkit={tk}
+                          index={i}
+                          isConnected={connectedSlugs.has(tk.slug)}
+                          connection={connections.find(c => c.toolkitSlug === tk.slug)}
+                          isExpanded={expandedToolkit === tk.slug}
+                          tools={toolkitTools[tk.slug]}
+                          toolsLoading={toolsLoading === tk.slug}
+                          connectingSlug={connectingSlug}
+                          disconnectingId={disconnectingId}
+                          onToggle={() => toggleToolkit(tk.slug)}
+                          onConnect={() => handleConnect(tk.slug)}
+                          onDisconnect={(id) => handleDisconnect(id)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-6">
+                      {sortedPriority.map((tk, i) => (
+                        <ToolkitGridCard
+                          key={tk.slug}
+                          toolkit={tk}
+                          index={i}
+                          isConnected={connectedSlugs.has(tk.slug)}
+                          connection={connections.find(c => c.toolkitSlug === tk.slug)}
+                          connectingSlug={connectingSlug}
+                          disconnectingId={disconnectingId}
+                          onConnect={() => handleConnect(tk.slug)}
+                          onDisconnect={(id) => handleDisconnect(id)}
+                        />
+                      ))}
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-3 mb-2">
                     <p className="text-xs text-muted-foreground font-medium">
@@ -349,6 +393,7 @@ export default function IntegrationsPage() {
                     onToggle={toggleToolkit}
                     onConnect={handleConnect}
                     onDisconnect={handleDisconnect}
+                    viewMode={viewMode}
                   />
                 </>
               )}
@@ -392,7 +437,7 @@ export default function IntegrationsPage() {
 
 function ToolkitList({
   toolkits, connectedSlugs, connections, expandedToolkit, toolkitTools,
-  toolsLoading, connectingSlug, disconnectingId, onToggle, onConnect, onDisconnect,
+  toolsLoading, connectingSlug, disconnectingId, onToggle, onConnect, onDisconnect, viewMode,
 }: {
   toolkits: ComposioToolkit[];
   connectedSlugs: Set<string>;
@@ -405,6 +450,7 @@ function ToolkitList({
   onToggle: (slug: string) => void;
   onConnect: (slug: string) => void;
   onDisconnect: (id: string) => void;
+  viewMode: "list" | "grid";
 }) {
   const [visibleCount, setVisibleCount] = useState(20);
 
@@ -412,33 +458,148 @@ function ToolkitList({
   const hasMore = toolkits.length > visibleCount;
 
   return (
-    <div className="space-y-2">
-      {visible.map((tk, i) => (
-        <ToolkitCard
-          key={tk.slug}
-          toolkit={tk}
-          index={i}
-          isConnected={connectedSlugs.has(tk.slug)}
-          connection={connections.find(c => c.toolkitSlug === tk.slug)}
-          isExpanded={expandedToolkit === tk.slug}
-          tools={toolkitTools[tk.slug]}
-          toolsLoading={toolsLoading === tk.slug}
-          connectingSlug={connectingSlug}
-          disconnectingId={disconnectingId}
-          onToggle={() => onToggle(tk.slug)}
-          onConnect={() => onConnect(tk.slug)}
-          onDisconnect={(id) => onDisconnect(id)}
-        />
-      ))}
+    <div>
+      {viewMode === "list" ? (
+        <div className="space-y-2">
+          {visible.map((tk, i) => (
+            <ToolkitCard
+              key={tk.slug}
+              toolkit={tk}
+              index={i}
+              isConnected={connectedSlugs.has(tk.slug)}
+              connection={connections.find(c => c.toolkitSlug === tk.slug)}
+              isExpanded={expandedToolkit === tk.slug}
+              tools={toolkitTools[tk.slug]}
+              toolsLoading={toolsLoading === tk.slug}
+              connectingSlug={connectingSlug}
+              disconnectingId={disconnectingId}
+              onToggle={() => onToggle(tk.slug)}
+              onConnect={() => onConnect(tk.slug)}
+              onDisconnect={(id) => onDisconnect(id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {visible.map((tk, i) => (
+            <ToolkitGridCard
+              key={tk.slug}
+              toolkit={tk}
+              index={i}
+              isConnected={connectedSlugs.has(tk.slug)}
+              connection={connections.find(c => c.toolkitSlug === tk.slug)}
+              connectingSlug={connectingSlug}
+              disconnectingId={disconnectingId}
+              onConnect={() => onConnect(tk.slug)}
+              onDisconnect={(id) => onDisconnect(id)}
+            />
+          ))}
+        </div>
+      )}
       {hasMore && (
         <button
           onClick={() => setVisibleCount(prev => prev + 30)}
-          className="w-full text-xs text-muted-foreground hover:text-foreground py-2.5 rounded-xl border border-border/40 hover:border-primary/20 bg-secondary/20 transition-colors"
+          className="w-full text-xs text-muted-foreground hover:text-foreground py-2.5 mt-3 rounded-xl border border-border/40 hover:border-primary/20 bg-secondary/20 transition-colors"
         >
           Show more ({toolkits.length - visibleCount} remaining)
         </button>
       )}
     </div>
+  );
+}
+
+function ToolkitGridCard({
+  toolkit, index, isConnected, connection,
+  connectingSlug, disconnectingId, onConnect, onDisconnect,
+}: {
+  toolkit: ComposioToolkit;
+  index: number;
+  isConnected: boolean;
+  connection?: ComposioConnection;
+  connectingSlug: string | null;
+  disconnectingId: string | null;
+  onConnect: () => void;
+  onDisconnect: (id: string) => void;
+}) {
+  const category = getCategory(toolkit.slug);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: index * 0.02 }}
+      className={cn(
+        "glass rounded-xl p-4 flex flex-col gap-3 transition-all hover:shadow-md",
+        isConnected && "border-success/20",
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-white border border-border/60 overflow-hidden p-1.5">
+          {toolkit.logo ? (
+            <img
+              src={toolkit.logo}
+              alt={toolkit.name}
+              className="w-full h-full object-contain"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : (
+            <Plug className="w-5 h-5 text-muted-foreground" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-sm font-semibold text-foreground truncate">{toolkit.name}</h3>
+          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border/50">
+              {category}
+            </span>
+            {isConnected && (
+              <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full border text-success bg-success/10 border-success/20">
+                Connected
+              </span>
+            )}
+            {toolkit.noAuth && !isConnected && (
+              <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full border text-blue-600 bg-blue-50 border-blue-200">
+                No Auth
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <p className="text-[10px] text-muted-foreground leading-relaxed line-clamp-2 flex-1">
+        {toolkit.description}
+      </p>
+
+      <div>
+        {isConnected ? (
+          <button
+            onClick={() => connection && onDisconnect(connection.id)}
+            disabled={disconnectingId === connection?.id}
+            className="w-full text-[11px] px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+          >
+            {disconnectingId === connection?.id ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <Unplug className="w-3 h-3" />
+            )}
+            Disconnect
+          </button>
+        ) : (
+          <button
+            onClick={onConnect}
+            disabled={connectingSlug === toolkit.slug}
+            className="w-full text-[11px] px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+          >
+            {connectingSlug === toolkit.slug ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <ExternalLink className="w-3 h-3" />
+            )}
+            {toolkit.noAuth ? "Enable" : "Authenticate"}
+          </button>
+        )}
+      </div>
+    </motion.div>
   );
 }
 
