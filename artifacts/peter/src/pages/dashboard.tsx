@@ -63,7 +63,7 @@ export default function Dashboard() {
         <motion.img
           src={`${import.meta.env.BASE_URL}peter-avatar.png`}
           alt="Agent Peter"
-          className="w-16 h-16 rounded-full object-cover border-2 border-primary/20 shadow-sm mb-3"
+          className="w-24 h-24 rounded-full object-cover border-2 border-primary/20 shadow-sm mb-3"
           initial={{ scale: 0.9 }}
           animate={{ scale: 1 }}
         />
