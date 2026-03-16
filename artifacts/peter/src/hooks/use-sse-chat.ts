@@ -15,12 +15,17 @@ export type ToolUse = {
   result?: string;
 };
 
+export type MessageSegment =
+  | { type: "text"; content: string }
+  | { type: "activity"; steps: ThinkingStep[]; tools: ToolUse[] };
+
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
   tools?: ToolUse[];
   thinkingSteps?: ThinkingStep[];
+  segments?: MessageSegment[];
 };
 
 export function useSseChat(endpointUrl: string) {
@@ -51,7 +56,7 @@ export function useSseChat(endpointUrl: string) {
     setMessages((prev) => [
       ...prev,
       { id: userMessageId, role: "user", content: text },
-      { id: assistantMessageId, role: "assistant", content: "", tools: [], thinkingSteps: [] },
+      { id: assistantMessageId, role: "assistant", content: "", tools: [], thinkingSteps: [], segments: [] },
     ]);
 
     abortControllerRef.current = new AbortController();
@@ -75,6 +80,8 @@ export function useSseChat(endpointUrl: string) {
         let currentContent = "";
         let currentTools: ToolUse[] = [];
         let currentThinking: ThinkingStep[] = [];
+        let segments: MessageSegment[] = [];
+        let lastSegmentType: "text" | "activity" | null = null;
         let buffer = "";
 
         while (true) {
@@ -92,28 +99,71 @@ export function useSseChat(endpointUrl: string) {
                 
                 if (data.type === "delta" && data.delta) {
                   currentContent += data.delta;
+                  if (lastSegmentType === "text") {
+                    const lastSeg = segments[segments.length - 1];
+                    if (lastSeg && lastSeg.type === "text") {
+                      lastSeg.content += data.delta;
+                    }
+                  } else {
+                    segments.push({ type: "text", content: data.delta });
+                    lastSegmentType = "text";
+                  }
                 } else if (data.type === "thinking") {
-                  currentThinking = [...currentThinking, {
+                  const step: ThinkingStep = {
                     step: data.step,
                     action: data.action,
                     category: data.category,
                     detail: data.detail,
                     tool: data.tool,
-                  }];
+                  };
+                  currentThinking = [...currentThinking, step];
+
+                  if (lastSegmentType === "activity") {
+                    const lastSeg = segments[segments.length - 1];
+                    if (lastSeg && lastSeg.type === "activity") {
+                      lastSeg.steps = [...lastSeg.steps, step];
+                    }
+                  } else {
+                    segments.push({ type: "activity", steps: [step], tools: [] });
+                    lastSegmentType = "activity";
+                  }
                 } else if (data.type === "tool_use") {
-                  currentTools = [...currentTools, { name: data.name, input: JSON.stringify(data.input) }];
+                  const tool: ToolUse = { name: data.name, input: JSON.stringify(data.input) };
+                  currentTools = [...currentTools, tool];
+
+                  if (lastSegmentType === "activity") {
+                    const lastSeg = segments[segments.length - 1];
+                    if (lastSeg && lastSeg.type === "activity") {
+                      lastSeg.tools = [...lastSeg.tools, tool];
+                    }
+                  } else {
+                    segments.push({ type: "activity", steps: [], tools: [tool] });
+                    lastSegmentType = "activity";
+                  }
                 } else if (data.type === "tool_result") {
-                   if (currentTools.length > 0) {
-                     currentTools[currentTools.length - 1].result = data.result || "Completed";
-                   }
+                  if (currentTools.length > 0) {
+                    currentTools[currentTools.length - 1].result = data.result || "Completed";
+                  }
+                  if (lastSegmentType === "activity") {
+                    const lastSeg = segments[segments.length - 1];
+                    if (lastSeg && lastSeg.type === "activity" && lastSeg.tools.length > 0) {
+                      lastSeg.tools[lastSeg.tools.length - 1].result = data.result || "Completed";
+                    }
+                  }
                 } else if (data.type === "error") {
                   throw new Error(data.message || "Agent encountered an error");
                 }
 
+                const segmentsCopy = segments.map(s => 
+                  s.type === "text" 
+                    ? { ...s } 
+                    : { ...s, steps: [...s.steps], tools: s.tools.map(t => ({...t})) }
+                );
+
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === assistantMessageId
-                      ? { ...msg, content: currentContent, tools: [...currentTools], thinkingSteps: [...currentThinking] }
+                      ? { ...msg, content: currentContent, tools: [...currentTools], thinkingSteps: [...currentThinking], segments: segmentsCopy }
                       : msg
                   )
                 );

@@ -5,7 +5,7 @@ import seedData from "../data/seed-investors.json" with { type: "json" };
 export async function seedInvestorsIfEmpty() {
   try {
     const [result] = await db.select({ total: count() }).from(investorsTable);
-    if (result.total >= 10) {
+    if (result.total > 0) {
       console.log(`[seed] Database already has ${result.total} investors, skipping seed.`);
       return;
     }

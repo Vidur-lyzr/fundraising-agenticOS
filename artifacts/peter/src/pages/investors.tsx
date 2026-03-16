@@ -1355,12 +1355,12 @@ function ResearchSourcesPanel({
   portfolioCompanies: string | null;
 }) {
   const sources = [
-    { label: "Firm Website", icon: Globe, fetched: !!investmentThesis, detail: `${firmName} official site` },
-    { label: "Google Search", icon: Search, fetched: !!investmentThesis || !!portfolioCompanies, detail: "Firm profile, news, portfolio" },
-    { label: "Crunchbase / PitchBook", icon: Database, fetched: !!portfolioCompanies, detail: "Funding rounds, portfolio data" },
-    { label: "LinkedIn", icon: ExternalLink, fetched: !!partnerLinkedin, detail: partnerLinkedin ? "Partner profile linked" : "Partner profile" },
-    { label: "Twitter / X", icon: ExternalLink, fetched: !!partnerTwitter, detail: partnerTwitter ? "Recent activity tracked" : "Social signals" },
-    { label: "Blog Posts & Talks", icon: Sparkles, fetched: !!recentPosts, detail: recentPosts ? "Recent content found" : "Thesis articles, talks" },
+    { label: "Firm Website", icon: Globe, fetched: !!investmentThesis, detail: `${firmName} official site`, url: null as string | null },
+    { label: "Google Search", icon: Search, fetched: !!investmentThesis || !!portfolioCompanies, detail: "Firm profile, news, portfolio", url: null as string | null },
+    { label: "Crunchbase / PitchBook", icon: Database, fetched: !!portfolioCompanies, detail: "Funding rounds, portfolio data", url: null as string | null },
+    { label: "LinkedIn", icon: ExternalLink, fetched: !!partnerLinkedin, detail: partnerLinkedin || "Partner profile", url: partnerLinkedin && /^https?:\/\//i.test(partnerLinkedin) ? partnerLinkedin : null },
+    { label: "Twitter / X", icon: ExternalLink, fetched: !!partnerTwitter, detail: partnerTwitter || "Social signals", url: partnerTwitter && /^https?:\/\//i.test(partnerTwitter) ? partnerTwitter : null },
+    { label: "Blog Posts & Talks", icon: Sparkles, fetched: !!recentPosts, detail: recentPosts ? "Recent content found" : "Thesis articles, talks", url: null as string | null },
   ];
 
   const fetchedCount = sources.filter(s => s.fetched).length;
@@ -1386,29 +1386,58 @@ function ResearchSourcesPanel({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {sources.map((src, i) => (
-          <div
-            key={i}
-            className={cn(
-              "flex items-center gap-2 px-3 py-2 rounded-md border text-xs transition-all",
-              src.fetched
-                ? "border-success/20 bg-success/5"
-                : "border-border bg-secondary/30"
-            )}
-          >
-            {src.fetched ? (
-              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
-            ) : isPending ? (
-              <div className="w-3.5 h-3.5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-            ) : (
-              <Loader2 className="w-3.5 h-3.5 text-warning animate-spin shrink-0" />
-            )}
-            <div className="min-w-0">
-              <span className={cn("font-medium block", src.fetched ? "text-foreground" : "text-muted-foreground")}>{src.label}</span>
-              <span className="text-[10px] text-muted-foreground/70 truncate block">{src.detail}</span>
+        {sources.map((src, i) => {
+          const inner = (
+            <>
+              {src.fetched ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
+              ) : isPending ? (
+                <div className="w-3.5 h-3.5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              ) : (
+                <Loader2 className="w-3.5 h-3.5 text-warning animate-spin shrink-0" />
+              )}
+              <div className="min-w-0 flex-1">
+                <span className={cn("font-medium block", src.fetched ? "text-foreground" : "text-muted-foreground")}>{src.label}</span>
+                <span className="text-[10px] text-muted-foreground/70 truncate block">{src.detail}</span>
+              </div>
+              {src.url && src.fetched && (
+                <ExternalLink className="w-3 h-3 text-primary shrink-0" />
+              )}
+            </>
+          );
+
+          if (src.url && src.fetched) {
+            return (
+              <a
+                key={i}
+                href={src.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "flex items-center gap-2 px-3 py-2 rounded-md border text-xs transition-all",
+                  "border-success/20 bg-success/5 hover:bg-success/10 hover:border-success/40 cursor-pointer"
+                )}
+              >
+                {inner}
+              </a>
+            );
+          }
+
+          return (
+            <div
+              key={i}
+              className={cn(
+                "flex items-center gap-2 px-3 py-2 rounded-md border text-xs transition-all",
+                src.fetched
+                  ? "border-success/20 bg-success/5"
+                  : "border-border bg-secondary/30"
+              )}
+            >
+              {inner}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

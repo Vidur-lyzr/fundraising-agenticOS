@@ -2,7 +2,7 @@ import { useRef, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Send, Bot, Wrench, Loader2, StopCircle, RefreshCcw, Brain, Search, Database, FileText, CheckCircle2, Lightbulb, ChevronDown, ChevronUp, Globe, Terminal, Code2 } from "lucide-react";
-import { useSseChat, type ThinkingStep } from "@/hooks/use-sse-chat";
+import { useSseChat, type ThinkingStep, type MessageSegment } from "@/hooks/use-sse-chat";
 import { cn } from "@/lib/utils";
 
 interface ChatInterfaceProps {
@@ -45,15 +45,16 @@ function formatToolResult(result: string): string {
   }
 }
 
-function ToolActivityTimeline({ steps, isActive, toolDetails }: {
+function ActivityBlock({ steps, tools, isActive, isLast }: {
   steps: ThinkingStep[];
+  tools: { name: string; input: string; result?: string }[];
   isActive: boolean;
-  toolDetails: { name: string; input: string; result?: string }[];
+  isLast: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
 
-  if (steps.length === 0) return null;
+  if (steps.length === 0 && tools.length === 0) return null;
 
   const toggleExpand = (stepNum: number) => {
     setExpandedSteps(prev => {
@@ -64,20 +65,19 @@ function ToolActivityTimeline({ steps, isActive, toolDetails }: {
     });
   };
 
+  const stepCount = steps.length || tools.length;
   const visibleSteps = collapsed ? steps.slice(-2) : steps;
   const hasMore = collapsed && steps.length > 2;
 
-  let toolCounter = 0;
-
   return (
-    <div className="mb-4">
+    <div className="my-3">
       <button
         onClick={() => setCollapsed(!collapsed)}
         className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground mb-2 transition-colors"
       >
         <Terminal className="w-3 h-3" />
         {collapsed ? <ChevronDown className="w-2.5 h-2.5" /> : <ChevronUp className="w-2.5 h-2.5" />}
-        {steps.length} agent steps {collapsed ? "(expand)" : ""}
+        {stepCount} agent step{stepCount !== 1 ? "s" : ""} {collapsed ? "(expand)" : ""}
       </button>
 
       <div className="space-y-0.5 border-l-2 border-border/40 pl-3 ml-1.5">
@@ -89,14 +89,14 @@ function ToolActivityTimeline({ steps, isActive, toolDetails }: {
         {visibleSteps.map((step) => {
           const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
           const StepIcon = config.icon;
-          const isLast = step === steps[steps.length - 1] && isActive;
+          const isLastStep = isLast && isActive && step === steps[steps.length - 1];
           const isExpanded = expandedSteps.has(step.step);
 
           let matchingTool: { name: string; input: string; result?: string } | undefined;
           if (step.tool) {
             const toolIdx = steps.filter(s => s.tool).indexOf(step);
-            if (toolIdx >= 0 && toolIdx < toolDetails.length) {
-              matchingTool = toolDetails[toolIdx];
+            if (toolIdx >= 0 && toolIdx < tools.length) {
+              matchingTool = tools[toolIdx];
             }
           }
 
@@ -111,7 +111,7 @@ function ToolActivityTimeline({ steps, isActive, toolDetails }: {
                 )}
               >
                 <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
-                  {isLast ? (
+                  {isLastStep ? (
                     <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
                   ) : (
                     <StepIcon className={cn("w-3 h-3", config.color)} />
@@ -153,6 +153,22 @@ function ToolActivityTimeline({ steps, isActive, toolDetails }: {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function TextBlock({ content, isUser }: { content: string; isUser: boolean }) {
+  if (!content.trim()) return null;
+  return (
+    <div className={cn(
+      "prose max-w-none prose-sm",
+      isUser
+        ? "prose-p:text-primary-foreground text-primary-foreground prose-headings:text-primary-foreground"
+        : "prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1 prose-code:rounded"
+    )}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+        {content}
+      </ReactMarkdown>
     </div>
   );
 }
@@ -250,24 +266,40 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "bg-card border border-border text-foreground flex-1"
               )}>
-                {msg.role === "assistant" && msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
-                  <ToolActivityTimeline
-                    steps={msg.thinkingSteps}
-                    isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
-                    toolDetails={msg.tools || []}
-                  />
+                {msg.role === "assistant" && msg.segments && msg.segments.length > 0 ? (
+                  msg.segments.map((segment, idx) => {
+                    if (segment.type === "activity") {
+                      return (
+                        <ActivityBlock
+                          key={`activity-${idx}`}
+                          steps={segment.steps}
+                          tools={segment.tools}
+                          isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
+                          isLast={idx === msg.segments!.length - 1}
+                        />
+                      );
+                    }
+                    return (
+                      <TextBlock
+                        key={`text-${idx}`}
+                        content={segment.content}
+                        isUser={false}
+                      />
+                    );
+                  })
+                ) : (
+                  <>
+                    {msg.role === "assistant" && msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
+                      <ActivityBlock
+                        steps={msg.thinkingSteps}
+                        tools={msg.tools || []}
+                        isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
+                        isLast={true}
+                      />
+                    )}
+                    <TextBlock content={msg.content} isUser={msg.role === "user"} />
+                  </>
                 )}
-
-                <div className={cn(
-                  "prose max-w-none prose-sm",
-                  msg.role === "user"
-                    ? "prose-p:text-primary-foreground text-primary-foreground prose-headings:text-primary-foreground"
-                    : "prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1 prose-code:rounded"
-                )}>
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {msg.content}
-                  </ReactMarkdown>
-                </div>
               </div>
             </div>
           ))
