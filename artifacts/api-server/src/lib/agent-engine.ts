@@ -35,8 +35,19 @@ const { startScheduler: _startScheduler, reloadSchedules: _reloadSchedules } =
   await import(path.join(gcPath, "schedule-runner.js"));
 const { discoverSchedules: _discoverSchedules, updateScheduleMeta: _updateScheduleMeta } =
   await import(path.join(gcPath, "schedules.js"));
-const { discoverWorkflows: _discoverWorkflows } =
-  await import(path.join(gcPath, "workflows.js"));
+const {
+  discoverWorkflows: _discoverWorkflows,
+  loadFlowDefinition: _loadFlowDefinition,
+  saveFlowDefinition: _saveFlowDefinition,
+  deleteFlowDefinition: _deleteFlowDefinition,
+} = await import(path.join(gcPath, "workflows.js"));
+const {
+  discoverSkills: _discoverSkills,
+} = await import(path.join(gcPath, "skills.js"));
+const {
+  saveSchedule: _saveSchedule,
+  deleteSchedule: _deleteSchedule,
+} = await import(path.join(gcPath, "schedules.js"));
 
 type ScheduleDefinition = {
   id: string;
@@ -284,6 +295,40 @@ export async function updateScheduleStatus(id: string, updates: { enabled?: bool
 export async function getWorkflows(agentName: string): Promise<any[]> {
   const agentDir = getAgentDir(agentName);
   return _discoverWorkflows(agentDir);
+}
+
+export async function loadFlow(agentName: string, flowName: string): Promise<any> {
+  const agentDir = getAgentDir(agentName);
+  const filePath = path.join(agentDir, "workflows", `${flowName}.yaml`);
+  return _loadFlowDefinition(filePath);
+}
+
+export async function saveFlow(agentName: string, flow: { name: string; description: string; steps: { skill: string; prompt: string; channel?: string }[] }): Promise<string> {
+  const agentDir = getAgentDir(agentName);
+  return _saveFlowDefinition(agentDir, flow);
+}
+
+export async function deleteFlow(agentName: string, flowName: string): Promise<void> {
+  const agentDir = getAgentDir(agentName);
+  return _deleteFlowDefinition(agentDir, flowName);
+}
+
+export async function getSkills(agentName: string): Promise<any[]> {
+  const agentDir = getAgentDir(agentName);
+  return _discoverSkills(agentDir);
+}
+
+export async function createSchedule(schedule: ScheduleDefinition): Promise<string> {
+  const agentDir = getAgentDir("analyst");
+  const filePath = await _saveSchedule(agentDir, schedule);
+  await reloadAgentSchedules();
+  return filePath;
+}
+
+export async function removeSchedule(id: string): Promise<void> {
+  const agentDir = getAgentDir("analyst");
+  await _deleteSchedule(agentDir, id);
+  await reloadAgentSchedules();
 }
 
 export { getAgentDir };

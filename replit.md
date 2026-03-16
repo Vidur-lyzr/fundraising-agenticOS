@@ -102,7 +102,7 @@ Three tables:
 Skill flows are deterministic multi-step pipelines defined as YAML in `agents/*/workflows/`. Each step references a skill and has a specific prompt. Steps run sequentially — the deterministic structure ensures consistent execution while individual steps leverage agent skills for intelligence.
 
 ### Analyst Skill Flows (`agents/analyst/workflows/`)
-- **@deep-research** — 6-phase pipeline: deduplication → firm intel → partner ID → deep research → competitive analysis → scoring + persistence
+- **@deep-research** — 7-phase pipeline: deduplication → firm intel → partner ID → social media intelligence → deep research → competitive analysis + scoring → persistence
 - **@enrich-pending** — 4-phase pipeline: find unenriched → research → score → persist
 - **@social-monitoring** — 5-phase pipeline: identify targets → search activity → classify signals → update DB → generate report
 - **@weekly-refresh** — 4-phase pipeline: find stale → re-research → re-score → persist
@@ -110,7 +110,11 @@ Skill flows are deterministic multi-step pipelines defined as YAML in `agents/*/
 ### Peter Skill Flows (`agents/peter/workflows/`)
 - **@outreach-campaign** — 4-phase pipeline: load investor data → build memo → craft email → plan follow-ups
 
-Flows are triggered via `@flow-name` in agent chat. Discovered via `discoverWorkflows()` from gitclaw's `workflows.js`.
+Flows are triggered via `@flow-name` in agent chat. Full CRUD via gitclaw APIs:
+- `discoverWorkflows(agentDir)` — list all flows
+- `loadFlowDefinition(filePath)` — load full flow with steps
+- `saveFlowDefinition(agentDir, flow)` — create/update flow YAML
+- `deleteFlowDefinition(agentDir, name)` — remove flow YAML
 
 ## Scheduler (gitclaw 1.1.0)
 
@@ -118,9 +122,21 @@ The system uses gitclaw's native cron-based scheduler (`startScheduler()` from `
 - **daily-vc-discovery** — 9:00 AM daily, triggers `@deep-research` flow for 5 new VCs
 - **daily-enrichment** — 11:00 AM daily, triggers `@enrich-pending` flow
 - **daily-social-monitoring** — 2:00 PM daily, triggers `@social-monitoring` flow
+- **deep-research** — 10:00 AM daily, triggers `@deep-research` flow for comprehensive due diligence
 - **weekly-refresh** — 8:00 AM Mondays, triggers `@weekly-refresh` flow
 
-Scheduler starts on server boot and is controllable via API (`/api/schedules` GET/PUT/reload, `/api/workflows/:agent` GET).
+Full CRUD via gitclaw APIs:
+- `discoverSchedules(agentDir)` — list all schedules
+- `saveSchedule(agentDir, schedule)` — create schedule YAML
+- `deleteSchedule(agentDir, id)` — remove schedule YAML
+- `updateScheduleMeta(agentDir, id, updates)` — toggle enabled/disabled, update cron, record lastRunAt
+- `startScheduler(opts)` / `reloadSchedules(opts)` — start/reload cron runner
+
+Scheduler starts on server boot. API: `GET/POST/PUT/DELETE /api/schedules`, `POST /api/schedules/reload`, `GET/POST/DELETE /api/workflows/:agent[/:name]`, `GET /api/skills/:agent`.
+
+## Skills (gitclaw discoverSkills)
+
+Skills are building blocks used in skill flows. Discovered via gitclaw's `discoverSkills(agentDir)` from `agents/*/skills/*/SKILL.md`. Each skill has YAML frontmatter with name and description.
 
 ## Agent Skills
 
