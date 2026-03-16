@@ -2,14 +2,33 @@ import { query } from "gitclaw";
 import type { GCMessage, GCToolDefinition } from "gitclaw";
 import { db, agentLogTable } from "@workspace/db";
 import path from "path";
+import fs from "fs";
 import { fileURLToPath } from "url";
 
 function resolveGcPath(): string {
   try {
-    return path.dirname(fileURLToPath(import.meta.resolve("gitclaw")));
-  } catch {
-    return path.dirname(require.resolve("gitclaw"));
+    const resolved = fileURLToPath(import.meta.resolve("gitclaw"));
+    const distDir = path.dirname(resolved);
+    if (fs.existsSync(distDir)) return distDir;
+  } catch {}
+
+  const startDirs = [
+    typeof __dirname !== "undefined" ? __dirname : null,
+    process.cwd(),
+    path.resolve(process.cwd(), "artifacts", "api-server"),
+  ].filter(Boolean) as string[];
+
+  for (const start of startDirs) {
+    let dir = start;
+    for (let i = 0; i < 10; i++) {
+      const candidate = path.join(dir, "node_modules", "gitclaw", "dist");
+      if (fs.existsSync(candidate)) return candidate;
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
   }
+  throw new Error("Could not find gitclaw/dist in node_modules");
 }
 
 let _gcPath: string | null = null;
@@ -96,9 +115,23 @@ type ScheduleDefinition = {
   lastResult?: string;
 };
 
+function findWorkspaceRoot(): string {
+  const candidates = [
+    path.resolve(process.cwd(), "..", ".."),
+    process.cwd(),
+    path.resolve(process.cwd(), ".."),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(path.join(c, "agents"))) return c;
+  }
+  return path.resolve(process.cwd(), "..", "..");
+}
+
+let _workspaceRoot: string | null = null;
+
 function getAgentDir(agentName: string): string {
-  const workspaceRoot = path.resolve(process.cwd(), "..", "..");
-  return path.resolve(workspaceRoot, "agents", agentName);
+  if (!_workspaceRoot) _workspaceRoot = findWorkspaceRoot();
+  return path.resolve(_workspaceRoot, "agents", agentName);
 }
 
 export async function* streamAgentChat(
