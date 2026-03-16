@@ -111,7 +111,19 @@ router.post("/composio/connect", async (req: Request, res: Response) => {
     const result = await adapter.connect(toolkit, redirectUrl);
     res.json(result);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    const msg = err.message || "";
+    const isNoManagedAuth =
+      msg.includes("Default auth config not found") ||
+      msg.includes("managed credentials");
+    if (isNoManagedAuth) {
+      res.status(400).json({
+        error: msg,
+        code: "NO_MANAGED_AUTH",
+        toolkit,
+      });
+    } else {
+      res.status(500).json({ error: msg });
+    }
   }
 });
 

@@ -85,7 +85,8 @@ export default function IntegrationsPage() {
   const [toolkitTools, setToolkitTools] = useState<Record<string, ComposioTool[]>>({});
   const [toolsLoading, setToolsLoading] = useState<string | null>(null);
   const [toolkitSearch, setToolkitSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
+  const [showAllToolkits, setShowAllToolkits] = useState(false);
 
   const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -137,8 +138,11 @@ export default function IntegrationsPage() {
     }
   };
 
+  const [connectError, setConnectError] = useState<{ slug: string; message: string } | null>(null);
+
   const handleConnect = async (slug: string) => {
     setConnectingSlug(slug);
+    setConnectError(null);
     try {
       const resp = await fetch(`${baseUrl}/api/composio/connect`, {
         method: "POST",
@@ -146,6 +150,18 @@ export default function IntegrationsPage() {
         body: JSON.stringify({ toolkit: slug, redirectUrl: window.location.href }),
       });
       const data = await resp.json();
+      if (!resp.ok) {
+        const isNoManagedAuth = data.error?.includes("Default auth config not found") ||
+          data.error?.includes("managed credentials") ||
+          data.code === "NO_MANAGED_AUTH";
+        setConnectError({
+          slug,
+          message: isNoManagedAuth
+            ? `${slug} requires custom OAuth credentials (client_id & client_secret). Composio does not provide managed auth for this toolkit.`
+            : data.error || "Connection failed",
+        });
+        return;
+      }
       if (data.redirectUrl) {
         window.open(data.redirectUrl, "_blank", "width=600,height=700");
         setTimeout(() => loadToolkits(), 5000);
@@ -153,6 +169,7 @@ export default function IntegrationsPage() {
         loadToolkits();
       }
     } catch {
+      setConnectError({ slug, message: "Network error — could not reach server." });
     } finally {
       setConnectingSlug(null);
     }
@@ -366,35 +383,75 @@ export default function IntegrationsPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-3 mb-2">
-                    <p className="text-xs text-muted-foreground font-medium">
-                      All Toolkits ({allToolkits.length} available)
-                    </p>
-                    <div className="flex-1 max-w-xs relative">
-                      <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/50" />
-                      <input
-                        type="text"
-                        placeholder="Search toolkits..."
-                        value={toolkitSearch}
-                        onChange={e => setToolkitSearch(e.target.value)}
-                        className="w-full text-xs pl-7 pr-3 py-1.5 rounded-lg bg-secondary/50 border border-border/50 text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-primary/30"
+                  {connectError && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="glass rounded-xl p-3 border-red-200/50 bg-red-50/30 mb-4"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-red-700">{connectError.message}</p>
+                          <button
+                            onClick={() => setConnectError(null)}
+                            className="text-[10px] text-red-400 hover:text-red-600 mt-1 transition-colors"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {!showAllToolkits ? (
+                    <button
+                      onClick={() => setShowAllToolkits(true)}
+                      className="w-full text-xs text-muted-foreground hover:text-foreground py-3 rounded-xl border border-border/40 hover:border-primary/20 bg-secondary/20 transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Search className="w-3 h-3" />
+                      Browse All Toolkits ({otherToolkits.length} available)
+                      <ChevronDown className="w-3 h-3" />
+                    </button>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 mb-2">
+                        <p className="text-xs text-muted-foreground font-medium">
+                          All Toolkits ({otherToolkits.length} available)
+                        </p>
+                        <div className="flex-1 max-w-xs relative">
+                          <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/50" />
+                          <input
+                            type="text"
+                            placeholder="Search toolkits..."
+                            value={toolkitSearch}
+                            onChange={e => setToolkitSearch(e.target.value)}
+                            className="w-full text-xs pl-7 pr-3 py-1.5 rounded-lg bg-secondary/50 border border-border/50 text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-primary/30"
+                          />
+                        </div>
+                        <button
+                          onClick={() => { setShowAllToolkits(false); setToolkitSearch(""); }}
+                          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          Collapse
+                        </button>
+                      </div>
+                      <ToolkitList
+                        toolkits={filteredOther}
+                        connectedSlugs={connectedSlugs}
+                        connections={connections}
+                        expandedToolkit={expandedToolkit}
+                        toolkitTools={toolkitTools}
+                        toolsLoading={toolsLoading}
+                        connectingSlug={connectingSlug}
+                        disconnectingId={disconnectingId}
+                        onToggle={toggleToolkit}
+                        onConnect={handleConnect}
+                        onDisconnect={handleDisconnect}
+                        viewMode={viewMode}
                       />
-                    </div>
-                  </div>
-                  <ToolkitList
-                    toolkits={filteredOther}
-                    connectedSlugs={connectedSlugs}
-                    connections={connections}
-                    expandedToolkit={expandedToolkit}
-                    toolkitTools={toolkitTools}
-                    toolsLoading={toolsLoading}
-                    connectingSlug={connectingSlug}
-                    disconnectingId={disconnectingId}
-                    onToggle={toggleToolkit}
-                    onConnect={handleConnect}
-                    onDisconnect={handleDisconnect}
-                    viewMode={viewMode}
-                  />
+                    </>
+                  )}
                 </>
               )}
             </div>
