@@ -1,5 +1,6 @@
 import app from "./app";
 import { initScheduler } from "./lib/agent-engine";
+import { seedInvestorsIfEmpty } from "./lib/seed";
 
 process.on("uncaughtException", (err: any) => {
   if (err?.code === "EPIPE" || err?.code === "ECONNRESET" || err?.code === "ERR_STREAM_WRITE_AFTER_END") {
@@ -26,7 +27,9 @@ if (Number.isNaN(port) || port <= 0) {
 
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
-  initScheduler().catch((err) => {
-    console.error("Scheduler init failed:", err);
+  seedInvestorsIfEmpty().then(() => {
+    return initScheduler();
+  }).catch((err) => {
+    console.error("Startup init failed:", err);
   });
 });

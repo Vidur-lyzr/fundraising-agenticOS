@@ -1,7 +1,9 @@
 name: social-monitoring
 description: >
   Deterministic social signal monitoring pipeline.
-  Identifies high-fit investors, searches for recent activity, classifies signals, updates database, and generates priority report.
+  Identifies high-fit investors, searches for recent activity across all platforms
+  (LinkedIn, Twitter, HackerNews, Reddit via Composio + Google), classifies signals,
+  updates database, and generates priority report.
 steps:
   - skill: populate-database
     prompt: >
@@ -14,13 +16,31 @@ steps:
 
   - skill: research-vc-firm
     prompt: >
-      Phase 2 — Search for Recent Activity.
-      For each target investor from Phase 1:
-      Use search-google for "PARTNER_NAME FIRM_NAME" filtered to past week.
-      Use search-google for "PARTNER_NAME AI agents" filtered to past month.
-      Use search-google for "PARTNER_NAME enterprise software investment" filtered to past month.
-      Look for: blog posts, podcast appearances, tweets, conference talks, new investments announced.
-      Record all findings per investor.
+      Phase 2 — Search for Recent Activity Across All Platforms.
+      For each target investor from Phase 1, use ALL available tools:
+
+      TWITTER/X MONITORING:
+      - If you have composio_twitter_* tools: Search for the partner's recent tweets (last 7-30 days) about AI, agents, enterprise software, investments, automation.
+        Use composio_twitter_user_timeline if you have their handle, or composio_twitter_search with their name.
+      - Also use search-google: "{PARTNER_NAME} twitter AI agents" for supplementary coverage.
+
+      LINKEDIN MONITORING:
+      - If you have composio_linkedin_* tools: Check their recent LinkedIn activity, posts, and articles.
+      - Use search-google: "{PARTNER_NAME} {FIRM_NAME} LinkedIn" for supplementary coverage.
+
+      HACKERNEWS MONITORING:
+      - If you have composio_hackernews_* tools: Search for discussions mentioning the partner, their firm, or their recent investments.
+        Look for threads about AI agents, enterprise AI, or related topics where they might be mentioned.
+
+      REDDIT MONITORING:
+      - If you have composio_reddit_* tools: Search r/MachineLearning, r/artificial, r/startups for discussions about their firm or recent investments.
+
+      BLOG & MEDIA MONITORING:
+      - If you have composio_exa_* or composio_tavily_* tools: Deep search for recent blog posts, podcast appearances, conference talks.
+      - Use search-google for: "{PARTNER_NAME} AI agents" and "{PARTNER_NAME} enterprise software investment" filtered to past month.
+
+      ALWAYS prefer Composio API tools over generic Google searches — they provide real-time, structured data.
+      Record all findings per investor with dates, platforms, and URLs.
 
   - skill: score-fit
     prompt: >

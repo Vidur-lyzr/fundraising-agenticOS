@@ -3,6 +3,7 @@ description: >
   7-phase deterministic research pipeline for comprehensive investor intelligence.
   Runs discovery, firm analysis, partner identification, social media intelligence,
   deep research, competitive mapping, and scoring in sequence.
+  Uses all available Composio tools (LinkedIn, Twitter, HackerNews, etc.) when connected.
 steps:
   - skill: populate-database
     prompt: >
@@ -34,24 +35,52 @@ steps:
   - skill: research-vc-firm
     prompt: >
       Phase 4 — Social Media & Content Intelligence.
+      IMPORTANT: Use ALL available tools for maximum coverage. Check your tool list for Composio-powered tools.
+
       For the selected partner:
-      1. Use search-google to find their LinkedIn profile and recent LinkedIn posts about AI, agents, or enterprise software.
-         Extract: profile URL, recent post topics, engagement patterns, and any mentions of AI agents or automation.
-      2. Use search-google to find their Twitter/X handle and recent tweets.
-         Look for tweets about AI investments, agent frameworks, enterprise tools, or startup ecosystem.
-      3. Use search-google to find their blog posts, Medium articles, Substack, podcast appearances, and conference talks.
-         Extract: key themes, thesis statements, technology opinions, and investment perspectives.
-      4. Use scrape-webpage on their personal blog or firm blog if found.
-      Record all findings: partner_linkedin URL, partner_twitter handle, recent_posts summary with dates and sources.
+
+      1. LINKEDIN INTELLIGENCE:
+         - If you have composio_linkedin_* tools: Use them to get the partner's LinkedIn profile, company page, recent posts, and activity.
+         - Also use search-google: "{PARTNER_NAME} {FIRM_NAME} LinkedIn" to find their profile URL.
+         - Extract: profile URL, headline, recent post topics, engagement patterns, AI/agents mentions.
+
+      2. TWITTER/X INTELLIGENCE:
+         - If you have composio_twitter_* tools: Use composio_twitter_user_timeline or composio_twitter_search to find the partner's tweets about AI, agents, enterprise software, investments.
+         - Also use search-google: "{PARTNER_NAME} twitter AI investments agents" for supplementary coverage.
+         - Extract: handle, recent tweets about AI/agents/enterprise, engagement patterns.
+
+      3. HACKERNEWS INTELLIGENCE:
+         - If you have composio_hackernews_* tools: Use them to search for discussions about the firm, the partner, or their portfolio companies.
+         - Search topics: firm name, partner name, "AI agents", "enterprise AI", portfolio companies.
+         - Extract: relevant discussions, community sentiment, trending topics they engage with.
+
+      4. BLOG & CONTENT INTELLIGENCE:
+         - Use search-google to find blog posts, Medium articles, Substack, podcast appearances, conference talks.
+         - Use scrape-webpage on personal blogs or firm blogs.
+         - Extract: key themes, thesis statements, technology opinions, investment perspectives.
+
+      5. ADVANCED SEARCH (if available):
+         - If you have composio_exa_* or composio_tavily_* tools: Use them for deep content discovery about the partner's views on AI agents, enterprise automation, compliance tech.
+         - If you have composio_perplexityai_* tools: Use for synthesized research on the partner's investment thesis.
+
+      Record ALL findings: partner_linkedin URL, partner_twitter handle, recent_posts summary with dates, sources, and platform.
+      ALWAYS prefer Composio API tools over generic Google searches when both are available — they provide structured, real-time data.
 
   - skill: research-vc-firm
     prompt: >
       Phase 5 — Deep Partner Intelligence.
-      For the selected partner, use search-google to find their investment thesis, published talks, and interviews.
+      For the selected partner:
+
+      1. Use search-google to find their investment thesis, published talks, interviews, and keynotes.
+      2. If you have composio_twitter_* tools: Search for tweet threads where they discuss AI infrastructure, agent frameworks, or enterprise automation.
+      3. If you have composio_hackernews_* tools: Search for any HN discussions they participated in or were mentioned in.
+      4. If you have composio_reddit_* tools: Search r/MachineLearning, r/artificial, r/startups for discussions about their firm or investments.
+      5. Use scrape-webpage on any relevant articles, blogs, or talk transcripts found.
+
       Extract: specific thesis quotes, recent focus topics, speaking engagements, public positions on AI agents.
       Look for any mentions of: AI agent frameworks, enterprise AI, responsible AI, compliance automation,
       developer tooling, LLM orchestration, or workflow automation.
-      Compile a comprehensive partner dossier with cited sources and dates.
+      Compile a comprehensive partner dossier with cited sources, dates, and platforms.
 
   - skill: score-fit
     prompt: >

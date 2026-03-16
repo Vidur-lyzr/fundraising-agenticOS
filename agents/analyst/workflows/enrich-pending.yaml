@@ -1,7 +1,8 @@
 name: enrich-pending
 description: >
   Deterministic enrichment pipeline for investors with pending or partial data.
-  Finds unenriched records, runs firm and partner research, scores fit, and persists results.
+  Finds unenriched records, runs firm and partner research using all available tools
+  (including Composio LinkedIn, Twitter, HackerNews), scores fit, and persists results.
 steps:
   - skill: populate-database
     prompt: >
@@ -15,10 +16,20 @@ steps:
   - skill: research-vc-firm
     prompt: >
       Phase 2 — Firm & Partner Research.
-      For each unenriched investor from Phase 1:
-      Use search-google and scrape-webpage to gather firm-level data (AUM, fund size, geography, portfolio).
-      Use search-google to find the partner's investment thesis, blog posts, LinkedIn, Twitter.
-      Extract: investment thesis, recent posts, portfolio companies, focus areas, check size range, stage focus.
+      For each unenriched investor from Phase 1, use ALL available tools for maximum coverage:
+
+      FIRM-LEVEL RESEARCH:
+      - Use search-google and scrape-webpage to gather firm-level data (AUM, fund size, geography, portfolio).
+
+      PARTNER INTELLIGENCE — use every tool at your disposal:
+      - If you have composio_linkedin_* tools: Use them to get the partner's LinkedIn profile, headline, recent posts, and professional activity.
+      - If you have composio_twitter_* tools: Use them to search the partner's tweets about AI, agents, enterprise software, investments.
+      - If you have composio_hackernews_* tools: Search for discussions mentioning the partner or their firm.
+      - If you have composio_exa_* or composio_tavily_* tools: Use for deep content search about the partner's investment thesis and views.
+      - Use search-google for supplementary coverage: partner investment thesis, blog posts, LinkedIn URL, Twitter handle.
+
+      ALWAYS prefer Composio API tools over generic Google searches when both are available — they provide structured, real-time data.
+      Extract: investment thesis, recent posts (with dates and platforms), portfolio companies, focus areas, check size range, stage focus.
       Record all findings per investor.
 
   - skill: score-fit
