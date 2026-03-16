@@ -40,18 +40,18 @@ export function useSseChat(endpointUrl: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
   const sessionId = useRef(generateId()).current;
 
   useEffect(() => {
     return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
+      if (xhrRef.current) {
+        xhrRef.current.abort();
       }
     };
   }, []);
 
-  const sendMessage = useCallback(async (text: string) => {
+  const sendMessage = useCallback((text: string) => {
     if (!text.trim()) return;
 
     setError(null);
@@ -66,149 +66,141 @@ export function useSseChat(endpointUrl: string) {
       { id: assistantMessageId, role: "assistant", content: "", tools: [], thinkingSteps: [], segments: [] },
     ]);
 
-    abortControllerRef.current = new AbortController();
+    let currentContent = "";
+    let currentTools: ToolUse[] = [];
+    let currentThinking: ThinkingStep[] = [];
+    let segments: MessageSegment[] = [];
+    let lastSegmentType: "text" | "activity" | null = null;
+    let processedLength = 0;
 
-    try {
-      const response = await fetch(endpointUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, sessionId }),
-        signal: abortControllerRef.current.signal,
-      });
+    const flush = () => {
+      const segsCopy = cloneSegments(segments);
+      const toolsCopy = currentTools.map(t => ({ ...t }));
+      const thinkingCopy = currentThinking.map(s => ({ ...s }));
+      const contentCopy = currentContent;
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === assistantMessageId
+            ? { ...msg, content: contentCopy, tools: toolsCopy, thinkingSteps: thinkingCopy, segments: segsCopy }
+            : msg
+        )
+      );
+    };
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-
-      if (reader) {
-        let currentContent = "";
-        let currentTools: ToolUse[] = [];
-        let currentThinking: ThinkingStep[] = [];
-        let segments: MessageSegment[] = [];
-        let lastSegmentType: "text" | "activity" | null = null;
-        let buffer = "";
-
-        const flush = () => {
-          const segsCopy = cloneSegments(segments);
-          const toolsCopy = currentTools.map(t => ({ ...t }));
-          const thinkingCopy = currentThinking.map(s => ({ ...s }));
-          const contentCopy = currentContent;
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === assistantMessageId
-                ? { ...msg, content: contentCopy, tools: toolsCopy, thinkingSteps: thinkingCopy, segments: segsCopy }
-                : msg
-            )
-          );
+    const processEvent = (data: any) => {
+      if (data.type === "delta" && data.delta) {
+        currentContent += data.delta;
+        if (lastSegmentType === "text") {
+          const lastSeg = segments[segments.length - 1];
+          if (lastSeg && lastSeg.type === "text") {
+            lastSeg.content += data.delta;
+          }
+        } else {
+          segments.push({ type: "text", content: data.delta });
+          lastSegmentType = "text";
+        }
+      } else if (data.type === "thinking") {
+        const step: ThinkingStep = {
+          step: data.step,
+          action: data.action,
+          category: data.category,
+          detail: data.detail,
+          tool: data.tool,
         };
+        currentThinking.push(step);
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-
-          let didUpdate = false;
-
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-
-            try {
-              const data = JSON.parse(line.substring(6));
-
-              if (data.type === "delta" && data.delta) {
-                currentContent += data.delta;
-                if (lastSegmentType === "text") {
-                  const lastSeg = segments[segments.length - 1];
-                  if (lastSeg && lastSeg.type === "text") {
-                    lastSeg.content += data.delta;
-                  }
-                } else {
-                  segments.push({ type: "text", content: data.delta });
-                  lastSegmentType = "text";
-                }
-                didUpdate = true;
-
-              } else if (data.type === "thinking") {
-                const step: ThinkingStep = {
-                  step: data.step,
-                  action: data.action,
-                  category: data.category,
-                  detail: data.detail,
-                  tool: data.tool,
-                };
-                currentThinking.push(step);
-
-                if (lastSegmentType === "activity") {
-                  const lastSeg = segments[segments.length - 1];
-                  if (lastSeg && lastSeg.type === "activity") {
-                    lastSeg.steps.push(step);
-                  }
-                } else {
-                  segments.push({ type: "activity", steps: [step], tools: [] });
-                  lastSegmentType = "activity";
-                }
-                didUpdate = true;
-
-              } else if (data.type === "tool_use") {
-                const tool: ToolUse = { name: data.name, input: JSON.stringify(data.input) };
-                currentTools.push(tool);
-
-                if (lastSegmentType === "activity") {
-                  const lastSeg = segments[segments.length - 1];
-                  if (lastSeg && lastSeg.type === "activity") {
-                    lastSeg.tools.push(tool);
-                  }
-                } else {
-                  segments.push({ type: "activity", steps: [], tools: [tool] });
-                  lastSegmentType = "activity";
-                }
-                didUpdate = true;
-
-              } else if (data.type === "tool_result") {
-                if (currentTools.length > 0) {
-                  currentTools[currentTools.length - 1].result = data.result || "Completed";
-                }
-                if (lastSegmentType === "activity") {
-                  const lastSeg = segments[segments.length - 1];
-                  if (lastSeg && lastSeg.type === "activity" && lastSeg.tools.length > 0) {
-                    lastSeg.tools[lastSeg.tools.length - 1].result = data.result || "Completed";
-                  }
-                }
-                didUpdate = true;
-
-              } else if (data.type === "error") {
-                throw new Error(data.message || "Agent encountered an error");
-              }
-            } catch (e: any) {
-              if (e.message && !e.message.includes("JSON")) throw e;
-            }
+        if (lastSegmentType === "activity") {
+          const lastSeg = segments[segments.length - 1];
+          if (lastSeg && lastSeg.type === "activity") {
+            lastSeg.steps.push(step);
           }
+        } else {
+          segments.push({ type: "activity", steps: [step], tools: [] });
+          lastSegmentType = "activity";
+        }
+      } else if (data.type === "tool_use") {
+        const tool: ToolUse = { name: data.name, input: JSON.stringify(data.input) };
+        currentTools.push(tool);
 
-          if (didUpdate) {
-            flush();
+        if (lastSegmentType === "activity") {
+          const lastSeg = segments[segments.length - 1];
+          if (lastSeg && lastSeg.type === "activity") {
+            lastSeg.tools.push(tool);
           }
+        } else {
+          segments.push({ type: "activity", steps: [], tools: [tool] });
+          lastSegmentType = "activity";
+        }
+      } else if (data.type === "tool_result") {
+        if (currentTools.length > 0) {
+          currentTools[currentTools.length - 1].result = data.result || "Completed";
+        }
+        const lastSeg = segments[segments.length - 1];
+        if (lastSeg && lastSeg.type === "activity" && lastSeg.tools.length > 0) {
+          lastSeg.tools[lastSeg.tools.length - 1].result = data.result || "Completed";
+        }
+      } else if (data.type === "error") {
+        setError(data.message || "Agent encountered an error");
+      }
+    };
+
+    const xhr = new XMLHttpRequest();
+    xhrRef.current = xhr;
+
+    xhr.open("POST", endpointUrl, true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+
+    xhr.onprogress = () => {
+      const newText = xhr.responseText.substring(processedLength);
+      processedLength = xhr.responseText.length;
+
+      const lines = newText.split("\n");
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        try {
+          const data = JSON.parse(line.substring(6));
+          processEvent(data);
+        } catch {
         }
       }
-    } catch (err: any) {
-      if (err.name !== "AbortError") {
-        console.error("Chat error:", err);
-        setError(err.message || "Failed to communicate with agent.");
+      flush();
+    };
+
+    xhr.onload = () => {
+      const remaining = xhr.responseText.substring(processedLength);
+      if (remaining) {
+        const lines = remaining.split("\n");
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const data = JSON.parse(line.substring(6));
+            processEvent(data);
+          } catch {
+          }
+        }
+        flush();
       }
-    } finally {
       setIsStreaming(false);
-      abortControllerRef.current = null;
-    }
+      xhrRef.current = null;
+    };
+
+    xhr.onerror = () => {
+      setError("Failed to communicate with agent.");
+      setIsStreaming(false);
+      xhrRef.current = null;
+    };
+
+    xhr.onabort = () => {
+      setIsStreaming(false);
+      xhrRef.current = null;
+    };
+
+    xhr.send(JSON.stringify({ message: text, sessionId }));
   }, [endpointUrl, sessionId]);
 
   const stopStreaming = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
+    if (xhrRef.current) {
+      xhrRef.current.abort();
       setIsStreaming(false);
     }
   }, []);
