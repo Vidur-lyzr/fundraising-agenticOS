@@ -1,9 +1,9 @@
 import { Router, type Request, type Response } from "express";
-import { getComposioAdapter } from "../lib/agent-engine.js";
+import { getComposioAdapter, getComposioClient } from "../lib/agent-engine.js";
 
 const router = Router();
 
-const INTEGRATIONS = [
+const CORE_INTEGRATIONS = [
   {
     id: "serper",
     name: "Serper",
@@ -52,7 +52,7 @@ const INTEGRATIONS = [
   {
     id: "composio",
     name: "Composio",
-    description: "Social media & content intelligence toolkits (Twitter, LinkedIn, HackerNews, etc.)",
+    description: "Social media & content intelligence toolkits via gitclaw",
     category: "Social Intelligence",
     envKey: "COMPOSIO_API_KEY",
     usedBy: ["analyst", "peter"],
@@ -61,18 +61,12 @@ const INTEGRATIONS = [
 ];
 
 router.get("/integrations", (_req: Request, res: Response) => {
-  const result = INTEGRATIONS.map((integration) => ({
+  const result = CORE_INTEGRATIONS.map((integration) => ({
     ...integration,
     connected: !!process.env[integration.envKey],
   }));
   res.json(result);
 });
-
-const FEATURED_TOOLKITS = [
-  "twitter", "linkedin", "hackernews", "reddit",
-  "serpapi", "tavily", "exa", "firecrawl", "perplexityai",
-  "news_api", "gmail",
-];
 
 router.get("/composio/toolkits", async (_req: Request, res: Response) => {
   const adapter = getComposioAdapter();
@@ -82,9 +76,7 @@ router.get("/composio/toolkits", async (_req: Request, res: Response) => {
   }
   try {
     const toolkits = await adapter.getToolkits();
-    const featured = toolkits.filter((tk: any) => FEATURED_TOOLKITS.includes(tk.slug));
-    const other = toolkits.filter((tk: any) => !FEATURED_TOOLKITS.includes(tk.slug));
-    res.json({ featured, other, total: toolkits.length });
+    res.json({ toolkits, total: toolkits.length });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -138,13 +130,12 @@ router.delete("/composio/connections/:id", async (req: Request, res: Response) =
 });
 
 router.get("/composio/tools/:toolkit", async (req: Request, res: Response) => {
-  const adapter = getComposioAdapter();
-  if (!adapter) {
+  const client = getComposioClient();
+  if (!client) {
     res.status(503).json({ error: "Composio API key not configured" });
     return;
   }
   try {
-    const client = (adapter as any).client;
     const tools = await client.listTools(req.params.toolkit);
     res.json(tools);
   } catch (err: any) {

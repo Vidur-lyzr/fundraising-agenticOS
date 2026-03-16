@@ -7,8 +7,10 @@ import { fileURLToPath } from "url";
 const gcPath = path.dirname(fileURLToPath(import.meta.resolve("gitclaw")));
 
 const { ComposioAdapter } = await import(path.join(gcPath, "composio", "adapter.js"));
+const { ComposioClient } = await import(path.join(gcPath, "composio", "client.js"));
 
 let composioAdapter: InstanceType<typeof ComposioAdapter> | null = null;
+let composioClient: InstanceType<typeof ComposioClient> | null = null;
 
 function getComposioAdapter() {
   if (!composioAdapter && process.env.COMPOSIO_API_KEY) {
@@ -20,7 +22,14 @@ function getComposioAdapter() {
   return composioAdapter;
 }
 
-export { getComposioAdapter };
+function getComposioClient() {
+  if (!composioClient && process.env.COMPOSIO_API_KEY) {
+    composioClient = new ComposioClient(process.env.COMPOSIO_API_KEY);
+  }
+  return composioClient;
+}
+
+export { getComposioAdapter, getComposioClient };
 
 const { startScheduler: _startScheduler, reloadSchedules: _reloadSchedules } =
   await import(path.join(gcPath, "schedule-runner.js"));

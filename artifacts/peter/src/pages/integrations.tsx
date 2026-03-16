@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import { Plug, CheckCircle2, XCircle, AlertTriangle, Loader2, ExternalLink, Unplug, RefreshCw } from "lucide-react";
-import { motion } from "framer-motion";
+import {
+  Plug, CheckCircle2, XCircle, AlertTriangle, Loader2, ExternalLink,
+  Unplug, RefreshCw, ChevronDown, ChevronRight, Search, Wrench,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 interface Integration {
@@ -31,6 +34,13 @@ interface ComposioConnection {
   createdAt: string;
 }
 
+interface ComposioTool {
+  name: string;
+  slug: string;
+  description: string;
+  toolkitSlug: string;
+}
+
 const LOGOS: Record<string, string> = {
   serper: "https://images.icon-icons.com/2631/PNG/512/google_search_new_logo_icon_159150.png",
   firecrawl: "https://www.firecrawl.dev/brand/firecrawl-logo.png",
@@ -40,42 +50,40 @@ const LOGOS: Record<string, string> = {
   composio: "https://composio.dev/favicon.ico",
 };
 
-const TOOLKIT_DESCRIPTIONS: Record<string, string> = {
-  twitter: "Search tweets, get user timelines, full archive search for partner intelligence",
-  linkedin: "Partner profiles, company info, professional activity tracking",
-  hackernews: "Search posts, frontpage monitoring for AI/VC discussions",
-  reddit: "Search subreddits for firm discussions and AI agent topics",
-  serpapi: "Google search with structured results, news, images, and trends",
-  tavily: "AI-optimized web search with content extraction",
-  exa: "Neural search engine for finding similar content and companies",
-  firecrawl: "Web scraping, crawling, and structured data extraction",
-  perplexityai: "AI-powered search with cited, synthesized answers",
-  news_api: "Real-time news articles and headlines monitoring",
-  gmail: "Email sending and monitoring through Gmail",
+const CATEGORY_MAP: Record<string, string> = {
+  twitter: "Social Media", linkedin: "Social Media", hackernews: "Social Media",
+  reddit: "Social Media", facebook: "Social Media", instagram: "Social Media",
+  youtube: "Social Media", discord: "Social Media",
+  serpapi: "Research", tavily: "Research", exa: "Research",
+  perplexityai: "Research", firecrawl: "Research",
+  news_api: "News", hackernews_: "News",
+  gmail: "Email", outlook: "Email",
+  github: "Dev Tools", slack: "Communication",
+  hubspot: "CRM", salesforce: "CRM", apollo: "CRM",
 };
 
-const TOOLKIT_CATEGORIES: Record<string, string> = {
-  twitter: "Social Media",
-  linkedin: "Social Media",
-  hackernews: "Social Media",
-  reddit: "Social Media",
-  serpapi: "Research",
-  tavily: "Research",
-  exa: "Research",
-  firecrawl: "Research",
-  perplexityai: "Research",
-  news_api: "News",
-  gmail: "Email",
-};
+const PRIORITY_SLUGS = [
+  "twitter", "linkedin", "hackernews", "reddit",
+  "exa", "tavily", "perplexityai", "serpapi",
+  "firecrawl", "gmail", "news_api",
+];
+
+function getCategory(slug: string): string {
+  return CATEGORY_MAP[slug] || "Other";
+}
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
-  const [featuredToolkits, setFeaturedToolkits] = useState<ComposioToolkit[]>([]);
+  const [allToolkits, setAllToolkits] = useState<ComposioToolkit[]>([]);
   const [connections, setConnections] = useState<ComposioConnection[]>([]);
   const [loading, setLoading] = useState(true);
   const [toolkitsLoading, setToolkitsLoading] = useState(true);
   const [connectingSlug, setConnectingSlug] = useState<string | null>(null);
   const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
+  const [expandedToolkit, setExpandedToolkit] = useState<string | null>(null);
+  const [toolkitTools, setToolkitTools] = useState<Record<string, ComposioTool[]>>({});
+  const [toolsLoading, setToolsLoading] = useState<string | null>(null);
+  const [toolkitSearch, setToolkitSearch] = useState("");
 
   const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -93,7 +101,7 @@ export default function IntegrationsPage() {
       fetch(`${baseUrl}/api/composio/connections`).then(r => r.json()).catch(() => []),
     ]).then(([toolkitData, conns]) => {
       if (toolkitData && !toolkitData.error) {
-        setFeaturedToolkits(toolkitData.featured || []);
+        setAllToolkits(toolkitData.toolkits || []);
       }
       if (Array.isArray(conns)) {
         setConnections(conns);
@@ -103,6 +111,29 @@ export default function IntegrationsPage() {
   }, [baseUrl]);
 
   useEffect(() => { loadToolkits(); }, [loadToolkits]);
+
+  const loadToolsForToolkit = async (slug: string) => {
+    if (toolkitTools[slug]) return;
+    setToolsLoading(slug);
+    try {
+      const resp = await fetch(`${baseUrl}/api/composio/tools/${slug}`);
+      const tools = await resp.json();
+      setToolkitTools(prev => ({ ...prev, [slug]: Array.isArray(tools) ? tools : [] }));
+    } catch {
+      setToolkitTools(prev => ({ ...prev, [slug]: [] }));
+    } finally {
+      setToolsLoading(null);
+    }
+  };
+
+  const toggleToolkit = (slug: string) => {
+    if (expandedToolkit === slug) {
+      setExpandedToolkit(null);
+    } else {
+      setExpandedToolkit(slug);
+      loadToolsForToolkit(slug);
+    }
+  };
 
   const handleConnect = async (slug: string) => {
     setConnectingSlug(slug);
@@ -138,14 +169,31 @@ export default function IntegrationsPage() {
 
   const composioConnected = !!integrations.find(i => i.id === "composio" && i.connected);
   const connectedSlugs = new Set(connections.map(c => c.toolkitSlug));
+  const connectedCount = integrations.filter(i => i.connected).length;
 
-  const connected = integrations.filter(i => i.connected);
+  const priorityToolkits = allToolkits.filter(tk => PRIORITY_SLUGS.includes(tk.slug));
+  const otherToolkits = allToolkits.filter(tk => !PRIORITY_SLUGS.includes(tk.slug));
+
+  const filteredOther = toolkitSearch
+    ? otherToolkits.filter(tk =>
+        tk.name.toLowerCase().includes(toolkitSearch.toLowerCase()) ||
+        tk.slug.toLowerCase().includes(toolkitSearch.toLowerCase()) ||
+        tk.description.toLowerCase().includes(toolkitSearch.toLowerCase())
+      )
+    : otherToolkits;
+
+  const sortedPriority = [...priorityToolkits].sort((a, b) => {
+    const aConn = connectedSlugs.has(a.slug) ? 0 : 1;
+    const bConn = connectedSlugs.has(b.slug) ? 0 : 1;
+    if (aConn !== bConn) return aConn - bConn;
+    return PRIORITY_SLUGS.indexOf(a.slug) - PRIORITY_SLUGS.indexOf(b.slug);
+  });
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground font-serif tracking-tight">Integrations</h1>
-        <p className="text-sm text-muted-foreground mt-1">External services and Composio toolkits powering Agent Peter.</p>
+        <p className="text-sm text-muted-foreground mt-1">Core services and Composio toolkits powering Agent Peter — all through gitclaw.</p>
       </div>
 
       {loading ? (
@@ -161,10 +209,10 @@ export default function IntegrationsPage() {
               </div>
               <div>
                 <span className="text-sm font-semibold text-foreground">
-                  {connected.length} of {integrations.length} core services connected
-                  {connections.length > 0 && ` · ${connections.length} Composio toolkit${connections.length !== 1 ? "s" : ""} linked`}
+                  {connectedCount} of {integrations.length} core services connected
+                  {connections.length > 0 && ` · ${connections.length} Composio toolkit${connections.length !== 1 ? "s" : ""} authenticated`}
                 </span>
-                <p className="text-xs text-muted-foreground">Core services via API keys · Composio toolkits via OAuth through gitclaw.</p>
+                <p className="text-xs text-muted-foreground">Core services via API keys · Composio toolkits via OAuth through gitclaw's ComposioAdapter.</p>
               </div>
             </div>
           </div>
@@ -212,9 +260,7 @@ export default function IntegrationsPage() {
                               <span key={a} className="font-medium text-foreground/60 capitalize">{a}</span>
                             )).reduce((prev: any, curr: any, i: number) => i === 0 ? [curr] : [...prev, ", ", curr], [])}
                           </span>
-                          <span className="text-[10px] text-muted-foreground/40 font-mono">
-                            {integration.envKey}
-                          </span>
+                          <span className="text-[10px] text-muted-foreground/40 font-mono">{integration.envKey}</span>
                         </div>
                       </div>
                       <div className="shrink-0 mt-1">
@@ -237,7 +283,7 @@ export default function IntegrationsPage() {
                 <div>
                   <h2 className="text-lg font-semibold text-foreground font-serif">Composio Toolkits</h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Social media, research & content intelligence — connected through gitclaw's Composio integration.
+                    Managed through gitclaw's ComposioAdapter — connect to authenticate, then tools are injected into agent queries automatically.
                   </p>
                 </div>
                 <button
@@ -254,100 +300,57 @@ export default function IntegrationsPage() {
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {featuredToolkits.map((tk, i) => {
-                    const isConnected = connectedSlugs.has(tk.slug);
-                    const connection = connections.find(c => c.toolkitSlug === tk.slug);
-                    const category = TOOLKIT_CATEGORIES[tk.slug] || "Tool";
-                    const desc = TOOLKIT_DESCRIPTIONS[tk.slug] || tk.description;
-
-                    return (
-                      <motion.div
+                <>
+                  <p className="text-xs text-muted-foreground mb-2 font-medium">Recommended for Fundraising Intelligence</p>
+                  <div className="space-y-2 mb-6">
+                    {sortedPriority.map((tk, i) => (
+                      <ToolkitCard
                         key={tk.slug}
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.04 }}
-                        className={cn(
-                          "glass rounded-xl p-5 transition-all",
-                          isConnected ? "border-success/20" : "hover:border-primary/15"
-                        )}
-                      >
-                        <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-border/60 overflow-hidden p-1.5">
-                            {tk.logo ? (
-                              <img
-                                src={tk.logo}
-                                alt={tk.name}
-                                className="w-full h-full object-contain"
-                                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                              />
-                            ) : (
-                              <Plug className="w-5 h-5 text-muted-foreground" />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <h3 className="text-sm font-semibold text-foreground">{tk.name}</h3>
-                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border/50">
-                                {category}
-                              </span>
-                              {isConnected && (
-                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border text-success bg-success/10 border-success/20">
-                                  Connected
-                                </span>
-                              )}
-                              {tk.noAuth && !isConnected && (
-                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border text-blue-600 bg-blue-50 border-blue-200">
-                                  No Auth Required
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground mb-2">{desc}</p>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-muted-foreground/50 font-mono">
-                                composio_{tk.slug}_*
-                              </span>
-                              {tk.authSchemes?.length > 0 && (
-                                <span className="text-[10px] text-muted-foreground/40">
-                                  Auth: {tk.authSchemes.join(", ")}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="shrink-0 flex items-center gap-2">
-                            {isConnected ? (
-                              <button
-                                onClick={() => connection && handleDisconnect(connection.id)}
-                                disabled={disconnectingId === connection?.id}
-                                className="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                              >
-                                {disconnectingId === connection?.id ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <Unplug className="w-3 h-3" />
-                                )}
-                                Disconnect
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => handleConnect(tk.slug)}
-                                disabled={connectingSlug === tk.slug}
-                                className="text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                              >
-                                {connectingSlug === tk.slug ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <ExternalLink className="w-3 h-3" />
-                                )}
-                                Connect
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
+                        toolkit={tk}
+                        index={i}
+                        isConnected={connectedSlugs.has(tk.slug)}
+                        connection={connections.find(c => c.toolkitSlug === tk.slug)}
+                        isExpanded={expandedToolkit === tk.slug}
+                        tools={toolkitTools[tk.slug]}
+                        toolsLoading={toolsLoading === tk.slug}
+                        connectingSlug={connectingSlug}
+                        disconnectingId={disconnectingId}
+                        onToggle={() => toggleToolkit(tk.slug)}
+                        onConnect={() => handleConnect(tk.slug)}
+                        onDisconnect={(id) => handleDisconnect(id)}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-3 mb-2">
+                    <p className="text-xs text-muted-foreground font-medium">
+                      All Toolkits ({allToolkits.length} available)
+                    </p>
+                    <div className="flex-1 max-w-xs relative">
+                      <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/50" />
+                      <input
+                        type="text"
+                        placeholder="Search toolkits..."
+                        value={toolkitSearch}
+                        onChange={e => setToolkitSearch(e.target.value)}
+                        className="w-full text-xs pl-7 pr-3 py-1.5 rounded-lg bg-secondary/50 border border-border/50 text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-primary/30"
+                      />
+                    </div>
+                  </div>
+                  <ToolkitList
+                    toolkits={filteredOther}
+                    connectedSlugs={connectedSlugs}
+                    connections={connections}
+                    expandedToolkit={expandedToolkit}
+                    toolkitTools={toolkitTools}
+                    toolsLoading={toolsLoading}
+                    connectingSlug={connectingSlug}
+                    disconnectingId={disconnectingId}
+                    onToggle={toggleToolkit}
+                    onConnect={handleConnect}
+                    onDisconnect={handleDisconnect}
+                  />
+                </>
               )}
             </div>
           )}
@@ -359,8 +362,8 @@ export default function IntegrationsPage() {
                 <div>
                   <h4 className="text-xs font-semibold text-foreground mb-1">Composio Not Connected</h4>
                   <p className="text-xs text-muted-foreground">
-                    Add your COMPOSIO_API_KEY to environment secrets to enable social media and content intelligence toolkits
-                    (Twitter, LinkedIn, HackerNews, Reddit, and more).
+                    Add COMPOSIO_API_KEY to environment secrets to enable social media and content intelligence toolkits
+                    (Twitter, LinkedIn, HackerNews, Reddit, and 900+ more via gitclaw's ComposioAdapter).
                   </p>
                 </div>
               </div>
@@ -371,20 +374,213 @@ export default function IntegrationsPage() {
             <h3 className="text-sm font-semibold text-foreground mb-2">How Integrations Work</h3>
             <div className="text-xs text-muted-foreground space-y-2 leading-relaxed">
               <p>
-                <strong>Core services</strong> connect via API keys in environment secrets. When an agent uses a tool
-                (e.g., <code className="font-mono bg-secondary px-1 rounded">search-google</code>),
-                gitclaw's tool-loader executes the corresponding script which calls the API.
+                <strong>Core services</strong> connect via API keys in environment secrets. gitclaw's tool-loader
+                executes the corresponding script for each tool call.
               </p>
               <p>
-                <strong>Composio toolkits</strong> connect via OAuth through gitclaw's built-in Composio integration.
-                Connected toolkits automatically inject their tools into agent queries — tools are prefixed with
-                <code className="font-mono bg-secondary px-1 rounded">composio_</code> and selected dynamically based on
-                the query context.
+                <strong>Composio toolkits</strong> are managed through gitclaw's built-in <code className="font-mono bg-secondary px-1 rounded">ComposioAdapter</code>.
+                When you authenticate a toolkit, gitclaw's adapter converts its tools into <code className="font-mono bg-secondary px-1 rounded">GCToolDefinition[]</code> and
+                injects them into agent queries automatically. Tools are selected dynamically based on query context via semantic search.
               </p>
             </div>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+function ToolkitList({
+  toolkits, connectedSlugs, connections, expandedToolkit, toolkitTools,
+  toolsLoading, connectingSlug, disconnectingId, onToggle, onConnect, onDisconnect,
+}: {
+  toolkits: ComposioToolkit[];
+  connectedSlugs: Set<string>;
+  connections: ComposioConnection[];
+  expandedToolkit: string | null;
+  toolkitTools: Record<string, ComposioTool[]>;
+  toolsLoading: string | null;
+  connectingSlug: string | null;
+  disconnectingId: string | null;
+  onToggle: (slug: string) => void;
+  onConnect: (slug: string) => void;
+  onDisconnect: (id: string) => void;
+}) {
+  const [visibleCount, setVisibleCount] = useState(20);
+
+  const visible = toolkits.slice(0, visibleCount);
+  const hasMore = toolkits.length > visibleCount;
+
+  return (
+    <div className="space-y-2">
+      {visible.map((tk, i) => (
+        <ToolkitCard
+          key={tk.slug}
+          toolkit={tk}
+          index={i}
+          isConnected={connectedSlugs.has(tk.slug)}
+          connection={connections.find(c => c.toolkitSlug === tk.slug)}
+          isExpanded={expandedToolkit === tk.slug}
+          tools={toolkitTools[tk.slug]}
+          toolsLoading={toolsLoading === tk.slug}
+          connectingSlug={connectingSlug}
+          disconnectingId={disconnectingId}
+          onToggle={() => onToggle(tk.slug)}
+          onConnect={() => onConnect(tk.slug)}
+          onDisconnect={(id) => onDisconnect(id)}
+        />
+      ))}
+      {hasMore && (
+        <button
+          onClick={() => setVisibleCount(prev => prev + 30)}
+          className="w-full text-xs text-muted-foreground hover:text-foreground py-2.5 rounded-xl border border-border/40 hover:border-primary/20 bg-secondary/20 transition-colors"
+        >
+          Show more ({toolkits.length - visibleCount} remaining)
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ToolkitCard({
+  toolkit, index, isConnected, connection, isExpanded, tools, toolsLoading,
+  connectingSlug, disconnectingId, onToggle, onConnect, onDisconnect,
+}: {
+  toolkit: ComposioToolkit;
+  index: number;
+  isConnected: boolean;
+  connection?: ComposioConnection;
+  isExpanded: boolean;
+  tools?: ComposioTool[];
+  toolsLoading: boolean;
+  connectingSlug: string | null;
+  disconnectingId: string | null;
+  onToggle: () => void;
+  onConnect: () => void;
+  onDisconnect: (id: string) => void;
+}) {
+  const category = getCategory(toolkit.slug);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.03 }}
+      className={cn(
+        "glass rounded-xl transition-all overflow-hidden",
+        isConnected && "border-success/20",
+      )}
+    >
+      <div className="p-4 flex items-center gap-3">
+        <button onClick={onToggle} className="shrink-0 text-muted-foreground/50 hover:text-foreground transition-colors">
+          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        </button>
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-white border border-border/60 overflow-hidden p-1">
+          {toolkit.logo ? (
+            <img
+              src={toolkit.logo}
+              alt={toolkit.name}
+              className="w-full h-full object-contain"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : (
+            <Plug className="w-4 h-4 text-muted-foreground" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-foreground truncate">{toolkit.name}</h3>
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border/50 shrink-0">
+              {category}
+            </span>
+            {isConnected && (
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border text-success bg-success/10 border-success/20 shrink-0">
+                Authenticated
+              </span>
+            )}
+            {toolkit.noAuth && !isConnected && (
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border text-blue-600 bg-blue-50 border-blue-200 shrink-0">
+                No Auth
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-muted-foreground truncate mt-0.5">{toolkit.description}</p>
+        </div>
+        <div className="shrink-0 flex items-center gap-2">
+          {isConnected ? (
+            <button
+              onClick={() => connection && onDisconnect(connection.id)}
+              disabled={disconnectingId === connection?.id}
+              className="text-[11px] px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors flex items-center gap-1 disabled:opacity-50"
+            >
+              {disconnectingId === connection?.id ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Unplug className="w-3 h-3" />
+              )}
+              Disconnect
+            </button>
+          ) : (
+            <button
+              onClick={onConnect}
+              disabled={connectingSlug === toolkit.slug}
+              className="text-[11px] px-2.5 py-1 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-1 disabled:opacity-50"
+            >
+              {connectingSlug === toolkit.slug ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <ExternalLink className="w-3 h-3" />
+              )}
+              {toolkit.noAuth ? "Enable" : "Authenticate"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {isExpanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 pt-0 border-t border-border/30">
+              <div className="flex items-center gap-2 mt-3 mb-2">
+                <Wrench className="w-3 h-3 text-muted-foreground/50" />
+                <span className="text-[11px] font-medium text-muted-foreground">Available Tools</span>
+                {toolkit.authSchemes?.length > 0 && (
+                  <span className="text-[10px] text-muted-foreground/40 ml-auto">
+                    Auth: {toolkit.authSchemes.join(", ")}
+                  </span>
+                )}
+              </div>
+              {toolsLoading ? (
+                <div className="flex items-center gap-2 py-3">
+                  <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
+                  <span className="text-[11px] text-muted-foreground">Loading tools...</span>
+                </div>
+              ) : tools && tools.length > 0 ? (
+                <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                  {tools.map(tool => (
+                    <div key={tool.slug} className="flex items-start gap-2 px-2 py-1.5 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                      <code className="text-[10px] font-mono text-primary/70 shrink-0 mt-0.5 bg-primary/5 px-1.5 py-0.5 rounded">
+                        {tool.slug}
+                      </code>
+                      <span className="text-[10px] text-muted-foreground leading-relaxed">
+                        {tool.description.length > 120 ? tool.description.substring(0, 120) + "…" : tool.description}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground/50 py-2">No tools found for this toolkit.</p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
