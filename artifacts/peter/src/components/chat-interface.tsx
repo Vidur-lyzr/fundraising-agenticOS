@@ -1,8 +1,8 @@
-import { useRef, useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Send, Bot, Wrench, Loader2, StopCircle, RefreshCcw, Brain, Search, Database, FileText, CheckCircle2, Lightbulb, ChevronDown, ChevronUp, Globe, Terminal, Code2 } from "lucide-react";
-import { useSseChat, type ThinkingStep, type MessageSegment } from "@/hooks/use-sse-chat";
+import { useRef, useEffect, useState, useMemo } from "react";
+import { Streamdown, createAnimatePlugin } from "streamdown";
+import "streamdown/styles.css";
+import { Send, Bot, Loader2, StopCircle, RefreshCcw, Brain, Database, FileText, CheckCircle2, Lightbulb, Globe, Wrench, Code2 } from "lucide-react";
+import { useSseChat, type ThinkingStep } from "@/hooks/use-sse-chat";
 import { cn } from "@/lib/utils";
 
 interface ChatInterfaceProps {
@@ -45,18 +45,99 @@ function formatToolResult(result: string): string {
   }
 }
 
-function ActivityBlock({ steps, tools, isActive, isLast }: {
-  steps: ThinkingStep[];
-  tools: { name: string; input: string; result?: string }[];
-  isActive: boolean;
+function StepRow({ step, isLast, isActive, tool, onToggle, isExpanded }: {
+  step: ThinkingStep;
   isLast: boolean;
+  isActive: boolean;
+  tool?: { name: string; input: string; result?: string };
+  onToggle: () => void;
+  isExpanded: boolean;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
+  const StepIcon = config.icon;
+  const showSpinner = isLast && isActive;
+
+  return (
+    <div>
+      <button
+        onClick={() => step.tool ? onToggle() : null}
+        className={cn(
+          "flex items-start gap-2.5 w-full text-left rounded-md px-2 py-1.5 transition-colors",
+          step.tool ? "hover:bg-secondary/50 cursor-pointer" : "cursor-default",
+          isExpanded && "bg-secondary/30"
+        )}
+      >
+        <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
+          {showSpinner ? (
+            <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
+          ) : (
+            <StepIcon className={cn("w-3 h-3", config.color)} />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs text-foreground/80 font-medium">{step.action}</span>
+            {step.tool && (
+              <code className="text-[9px] font-mono text-muted-foreground/50 bg-secondary/80 px-1 py-0.5 rounded">{step.tool}</code>
+            )}
+          </div>
+          {step.detail && (
+            <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">{step.detail}</span>
+          )}
+        </div>
+        {step.tool && (
+          <Code2 className={cn("w-3 h-3 text-muted-foreground/30 shrink-0 mt-1.5 transition-transform", isExpanded && "text-primary/50")} />
+        )}
+      </button>
+
+      {isExpanded && tool && (
+        <div className="ml-9 mt-1 mb-2 bg-secondary/20 rounded-lg border border-border/40 overflow-hidden text-[10px] font-mono">
+          <div className="px-3 py-2 border-b border-border/30">
+            <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Input</span>
+            <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[100px] overflow-y-auto leading-relaxed">{formatToolInput(tool.input)}</pre>
+          </div>
+          {tool.result && tool.result !== "Completed" && (
+            <div className="px-3 py-2">
+              <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Result</span>
+              <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[150px] overflow-y-auto leading-relaxed">{formatToolResult(tool.result)}</pre>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StreamdownText({ content, isStreaming }: { content: string; isStreaming: boolean }) {
+  const animatePlugin = useMemo(() => createAnimatePlugin({ animation: "fadeIn", duration: 200, sep: "word" }), []);
+
+  if (!content.trim()) return null;
+
+  return (
+    <div className="prose max-w-none prose-sm prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1 prose-code:rounded prose-li:text-foreground prose-ol:text-foreground prose-ul:text-foreground">
+      <Streamdown
+        animated={isStreaming ? animatePlugin : undefined}
+      >
+        {content}
+      </Streamdown>
+    </div>
+  );
+}
+
+function AssistantMessage({ msg, isStreaming, isLatest }: {
+  msg: {
+    segments?: Array<{ type: string; content?: string; steps?: ThinkingStep[]; tools?: Array<{ name: string; input: string; result?: string }> }>;
+    thinkingSteps?: ThinkingStep[];
+    tools?: Array<{ name: string; input: string; result?: string }>;
+    content: string;
+  };
+  isStreaming: boolean;
+  isLatest: boolean;
+}) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
+  const active = isStreaming && isLatest;
 
-  if (steps.length === 0 && tools.length === 0) return null;
-
-  const toggleExpand = (stepNum: number) => {
+  const toggleStep = (stepNum: number) => {
     setExpandedSteps(prev => {
       const next = new Set(prev);
       if (next.has(stepNum)) next.delete(stepNum);
@@ -65,111 +146,84 @@ function ActivityBlock({ steps, tools, isActive, isLast }: {
     });
   };
 
-  const stepCount = steps.length || tools.length;
-  const visibleSteps = collapsed ? steps.slice(-2) : steps;
-  const hasMore = collapsed && steps.length > 2;
-
-  return (
-    <div className="my-3">
-      <button
-        onClick={() => setCollapsed(!collapsed)}
-        className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground mb-2 transition-colors"
-      >
-        <Terminal className="w-3 h-3" />
-        {collapsed ? <ChevronDown className="w-2.5 h-2.5" /> : <ChevronUp className="w-2.5 h-2.5" />}
-        {stepCount} agent step{stepCount !== 1 ? "s" : ""} {collapsed ? "(expand)" : ""}
-      </button>
-
-      <div className="space-y-0.5 border-l-2 border-border/40 pl-3 ml-1.5">
-        {hasMore && (
-          <div className="text-[10px] text-muted-foreground/40 py-1">
-            ... {steps.length - 2} earlier steps
-          </div>
-        )}
-        {visibleSteps.map((step) => {
-          const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
-          const StepIcon = config.icon;
-          const isLastStep = isLast && isActive && step === steps[steps.length - 1];
-          const isExpanded = expandedSteps.has(step.step);
-
-          let matchingTool: { name: string; input: string; result?: string } | undefined;
-          if (step.tool) {
-            const toolIdx = steps.filter(s => s.tool).indexOf(step);
-            if (toolIdx >= 0 && toolIdx < tools.length) {
-              matchingTool = tools[toolIdx];
-            }
+  if (msg.segments && msg.segments.length > 0) {
+    return (
+      <>
+        {msg.segments.map((segment, idx) => {
+          if (segment.type === "activity" && segment.steps) {
+            const isLastSegment = idx === msg.segments!.length - 1;
+            return (
+              <div key={`activity-${idx}`} className="my-2 space-y-0.5 border-l-2 border-border/40 pl-3 ml-1">
+                {segment.steps.map((step, sIdx) => {
+                  let matchingTool: { name: string; input: string; result?: string } | undefined;
+                  if (step.tool && segment.tools) {
+                    const toolIdx = segment.steps!.filter(s => s.tool).indexOf(step);
+                    if (toolIdx >= 0 && toolIdx < segment.tools.length) {
+                      matchingTool = segment.tools[toolIdx];
+                    }
+                  }
+                  return (
+                    <StepRow
+                      key={step.step}
+                      step={step}
+                      isLast={isLastSegment && sIdx === segment.steps!.length - 1}
+                      isActive={active}
+                      tool={matchingTool}
+                      onToggle={() => toggleStep(step.step)}
+                      isExpanded={expandedSteps.has(step.step)}
+                    />
+                  );
+                })}
+              </div>
+            );
           }
-
-          return (
-            <div key={step.step}>
-              <button
-                onClick={() => step.tool ? toggleExpand(step.step) : null}
-                className={cn(
-                  "flex items-start gap-2.5 w-full text-left rounded-md px-2 py-1.5 transition-colors",
-                  step.tool ? "hover:bg-secondary/50 cursor-pointer" : "cursor-default",
-                  isExpanded && "bg-secondary/30"
-                )}
-              >
-                <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
-                  {isLastStep ? (
-                    <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
-                  ) : (
-                    <StepIcon className={cn("w-3 h-3", config.color)} />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs text-foreground/80 font-medium">{step.action}</span>
-                    {step.tool && (
-                      <code className="text-[9px] font-mono text-muted-foreground/50 bg-secondary/80 px-1 py-0.5 rounded">{step.tool}</code>
-                    )}
-                  </div>
-                  {step.detail && (
-                    <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">
-                      {step.detail}
-                    </span>
-                  )}
-                </div>
-                {step.tool && (
-                  <Code2 className={cn("w-3 h-3 text-muted-foreground/30 shrink-0 mt-1.5 transition-transform", isExpanded && "text-primary/50")} />
-                )}
-              </button>
-
-              {isExpanded && matchingTool && (
-                <div className="ml-9 mt-1 mb-2 bg-secondary/20 rounded-lg border border-border/40 overflow-hidden text-[10px] font-mono">
-                  <div className="px-3 py-2 border-b border-border/30">
-                    <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Input</span>
-                    <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[100px] overflow-y-auto leading-relaxed">{formatToolInput(matchingTool.input)}</pre>
-                  </div>
-                  {matchingTool.result && matchingTool.result !== "Completed" && (
-                    <div className="px-3 py-2">
-                      <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Result</span>
-                      <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[150px] overflow-y-auto leading-relaxed">{formatToolResult(matchingTool.result)}</pre>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
+          if (segment.type === "text" && segment.content) {
+            const isLastSegment = idx === msg.segments!.length - 1;
+            return (
+              <StreamdownText
+                key={`text-${idx}`}
+                content={segment.content}
+                isStreaming={active && isLastSegment}
+              />
+            );
+          }
+          return null;
         })}
-      </div>
-    </div>
-  );
-}
+      </>
+    );
+  }
 
-function TextBlock({ content, isUser }: { content: string; isUser: boolean }) {
-  if (!content.trim()) return null;
+  const allSteps = msg.thinkingSteps || [];
+  const allTools = msg.tools || [];
+
   return (
-    <div className={cn(
-      "prose max-w-none prose-sm",
-      isUser
-        ? "prose-p:text-primary-foreground text-primary-foreground prose-headings:text-primary-foreground"
-        : "prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1 prose-code:rounded"
-    )}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-        {content}
-      </ReactMarkdown>
-    </div>
+    <>
+      {allSteps.length > 0 && (
+        <div className="my-2 space-y-0.5 border-l-2 border-border/40 pl-3 ml-1">
+          {allSteps.map((step, sIdx) => {
+            let matchingTool: { name: string; input: string; result?: string } | undefined;
+            if (step.tool) {
+              const toolIdx = allSteps.filter(s => s.tool).indexOf(step);
+              if (toolIdx >= 0 && toolIdx < allTools.length) {
+                matchingTool = allTools[toolIdx];
+              }
+            }
+            return (
+              <StepRow
+                key={step.step}
+                step={step}
+                isLast={sIdx === allSteps.length - 1}
+                isActive={active}
+                tool={matchingTool}
+                onToggle={() => toggleStep(step.step)}
+                isExpanded={expandedSteps.has(step.step)}
+              />
+            );
+          })}
+        </div>
+      )}
+      <StreamdownText content={msg.content} isStreaming={active} />
+    </>
   );
 }
 
@@ -249,7 +303,7 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
             </div>
           </div>
         ) : (
-          messages.map((msg) => (
+          messages.map((msg, msgIdx) => (
             <div
               key={msg.id}
               className={cn("flex gap-4 max-w-[85%]", msg.role === "user" ? "ml-auto" : "")}
@@ -266,46 +320,23 @@ export function ChatInterface({ endpointUrl, agentName, description, starters }:
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "bg-card border border-border text-foreground flex-1"
               )}>
-                {msg.role === "assistant" && msg.segments && msg.segments.length > 0 ? (
-                  msg.segments.map((segment, idx) => {
-                    if (segment.type === "activity") {
-                      return (
-                        <ActivityBlock
-                          key={`activity-${idx}`}
-                          steps={segment.steps}
-                          tools={segment.tools}
-                          isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
-                          isLast={idx === msg.segments!.length - 1}
-                        />
-                      );
-                    }
-                    return (
-                      <TextBlock
-                        key={`text-${idx}`}
-                        content={segment.content}
-                        isUser={false}
-                      />
-                    );
-                  })
+                {msg.role === "user" ? (
+                  <div className="prose max-w-none prose-sm prose-p:text-primary-foreground text-primary-foreground prose-headings:text-primary-foreground">
+                    <p>{msg.content}</p>
+                  </div>
                 ) : (
-                  <>
-                    {msg.role === "assistant" && msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
-                      <ActivityBlock
-                        steps={msg.thinkingSteps}
-                        tools={msg.tools || []}
-                        isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
-                        isLast={true}
-                      />
-                    )}
-                    <TextBlock content={msg.content} isUser={msg.role === "user"} />
-                  </>
+                  <AssistantMessage
+                    msg={msg}
+                    isStreaming={isStreaming}
+                    isLatest={msgIdx === messages.length - 1}
+                  />
                 )}
               </div>
             </div>
           ))
         )}
 
-        {isStreaming && messages.length > 0 && !messages[messages.length - 1]?.content && !(messages[messages.length - 1]?.thinkingSteps?.length) && (
+        {isStreaming && messages.length > 0 && !messages[messages.length - 1]?.content && !(messages[messages.length - 1]?.thinkingSteps?.length) && !(messages[messages.length - 1]?.segments?.length) && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground pl-12">
             <Loader2 className="w-3 h-3 animate-spin" />
             <span>Agent is working...</span>

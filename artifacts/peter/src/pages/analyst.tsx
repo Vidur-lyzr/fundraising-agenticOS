@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Send, Bot, Loader2, StopCircle, RefreshCcw, Brain, Globe, Database, Lightbulb, FileText, Wrench, CheckCircle2, Terminal, Search, Mail, Sparkles, Workflow, BarChart3 } from "lucide-react";
-import { useSseChat, type ThinkingStep } from "@/hooks/use-sse-chat";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { Streamdown, createAnimatePlugin } from "streamdown";
+import "streamdown/styles.css";
+import { Send, Bot, Loader2, StopCircle, RefreshCcw, Brain, Globe, Database, Lightbulb, FileText, Wrench, CheckCircle2, Search, Mail, Sparkles, BarChart3, Code2 } from "lucide-react";
+import { useSseChat, type ThinkingStep, type MessageSegment } from "@/hooks/use-sse-chat";
 import { getChatWithAnalystUrl, getChatWithPeterUrl } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -31,14 +31,14 @@ const STARTERS = [
   { label: "Unresearched firms report", prompt: "What firms have we not researched yet?", icon: Database },
 ];
 
-const CATEGORY_CONFIG: Record<string, { icon: typeof Brain; color: string; bg: string; label: string }> = {
-  thinking: { icon: Brain, color: "text-primary", bg: "bg-primary/10", label: "Thinking" },
-  research: { icon: Globe, color: "text-blue-600", bg: "bg-blue-50", label: "Research" },
-  database: { icon: Database, color: "text-emerald-600", bg: "bg-emerald-50", label: "Database" },
-  analysis: { icon: Lightbulb, color: "text-amber-600", bg: "bg-amber-50", label: "Analysis" },
-  writing: { icon: FileText, color: "text-violet-600", bg: "bg-violet-50", label: "Writing" },
-  action: { icon: Wrench, color: "text-primary", bg: "bg-primary/10", label: "Action" },
-  done: { icon: CheckCircle2, color: "text-success", bg: "bg-success/10", label: "Done" },
+const CATEGORY_CONFIG: Record<string, { icon: typeof Brain; color: string; bg: string }> = {
+  thinking: { icon: Brain, color: "text-primary", bg: "bg-primary/10" },
+  research: { icon: Globe, color: "text-blue-600", bg: "bg-blue-50" },
+  database: { icon: Database, color: "text-emerald-600", bg: "bg-emerald-50" },
+  analysis: { icon: Lightbulb, color: "text-amber-600", bg: "bg-amber-50" },
+  writing: { icon: FileText, color: "text-violet-600", bg: "bg-violet-50" },
+  action: { icon: Wrench, color: "text-primary", bg: "bg-primary/10" },
+  done: { icon: CheckCircle2, color: "text-success", bg: "bg-success/10" },
 };
 
 function formatToolInput(input: string): string {
@@ -51,6 +51,16 @@ function formatToolInput(input: string): string {
     return JSON.stringify(parsed, null, 2);
   } catch {
     return input;
+  }
+}
+
+function formatToolResult(result: string): string {
+  if (!result || result === "Completed") return "";
+  try {
+    const parsed = JSON.parse(result);
+    return JSON.stringify(parsed, null, 2).substring(0, 1500);
+  } catch {
+    return result.substring(0, 1500);
   }
 }
 
@@ -98,83 +108,187 @@ function StreamingPlaceholder() {
   );
 }
 
-function LiveStepFeed({ steps, isActive, toolDetails }: {
-  steps: ThinkingStep[];
+function StepRow({ step, isLast, isActive, tool, onToggle, isExpanded }: {
+  step: ThinkingStep;
+  isLast: boolean;
   isActive: boolean;
-  toolDetails: { name: string; input: string; result?: string }[];
+  tool?: { name: string; input: string; result?: string };
+  onToggle: () => void;
+  isExpanded: boolean;
 }) {
-  const feedEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [steps.length]);
-
-  if (steps.length === 0) return null;
+  const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
+  const StepIcon = config.icon;
+  const showSpinner = isLast && isActive;
 
   return (
-    <div className="mb-5">
-      <div className="space-y-0 border-l-2 border-primary/20 ml-1">
-        <AnimatePresence initial={false}>
-          {steps.map((step, i) => {
-            const config = CATEGORY_CONFIG[step.category] || CATEGORY_CONFIG.action;
-            const StepIcon = config.icon;
-            const isLast = i === steps.length - 1 && isActive;
+    <motion.div
+      initial={{ opacity: 0, x: -8 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <button
+        onClick={() => step.tool ? onToggle() : null}
+        className={cn(
+          "flex items-start gap-2.5 w-full text-left rounded-md px-2 py-1.5 transition-colors",
+          step.tool ? "hover:bg-secondary/50 cursor-pointer" : "cursor-default",
+          isExpanded && "bg-secondary/30"
+        )}
+      >
+        <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
+          {showSpinner ? (
+            <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
+          ) : (
+            <StepIcon className={cn("w-3 h-3", config.color)} />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-medium text-foreground/80">{step.action}</span>
+            {step.tool && (
+              <code className="text-[9px] font-mono text-muted-foreground/60 bg-secondary/80 px-1.5 py-0.5 rounded">{step.tool}</code>
+            )}
+          </div>
+          {step.detail && (
+            <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">{step.detail}</span>
+          )}
+        </div>
+        {step.tool && (
+          <Code2 className={cn("w-3 h-3 text-muted-foreground/30 shrink-0 mt-1.5 transition-transform", isExpanded && "text-primary/50")} />
+        )}
+      </button>
 
-            let matchingTool: { name: string; input: string; result?: string } | undefined;
-            if (step.tool) {
-              const toolIdx = steps.filter(s => s.tool).indexOf(step);
-              if (toolIdx >= 0 && toolIdx < toolDetails.length) {
-                matchingTool = toolDetails[toolIdx];
-              }
-            }
+      {isExpanded && tool && (
+        <div className="ml-9 mt-1 mb-2 bg-secondary/20 rounded-lg border border-border/40 overflow-hidden text-[10px] font-mono">
+          <div className="px-3 py-2 border-b border-border/30">
+            <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Input</span>
+            <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[100px] overflow-y-auto leading-relaxed">{formatToolInput(tool.input)}</pre>
+          </div>
+          {tool.result && tool.result !== "Completed" && (
+            <div className="px-3 py-2">
+              <span className="text-[9px] font-sans font-semibold text-muted-foreground uppercase tracking-wider">Result</span>
+              <pre className="text-foreground/60 mt-1 whitespace-pre-wrap break-all max-h-[150px] overflow-y-auto leading-relaxed">{formatToolResult(tool.result)}</pre>
+            </div>
+          )}
+        </div>
+      )}
+    </motion.div>
+  );
+}
 
-            return (
-              <motion.div
-                key={step.step}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.2 }}
-                className="pl-4 py-1.5"
-              >
-                <div className="flex items-start gap-2.5">
-                  <div className={cn("w-5 h-5 rounded flex items-center justify-center shrink-0 mt-0.5", config.bg)}>
-                    {isLast ? (
-                      <Loader2 className={cn("w-3 h-3 animate-spin", config.color)} />
-                    ) : (
-                      <StepIcon className={cn("w-3 h-3", config.color)} />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-medium text-foreground/80">{step.action}</span>
-                      {step.tool && (
-                        <code className="text-[9px] font-mono text-muted-foreground/60 bg-secondary/80 px-1.5 py-0.5 rounded">{step.tool}</code>
-                      )}
-                    </div>
-                    {step.detail && (
-                      <span className="text-[10px] text-muted-foreground block mt-0.5">{step.detail}</span>
-                    )}
-                    {matchingTool && (
-                      <div className="mt-1.5 text-[10px] font-mono text-muted-foreground/60 bg-secondary/40 rounded px-2.5 py-1.5 max-h-[80px] overflow-hidden">
-                        <span className="text-muted-foreground/40 font-sans text-[9px] uppercase tracking-wider font-semibold">
-                          {matchingTool.result && matchingTool.result !== "Completed" ? "Result" : "Input"}
-                        </span>
-                        <div className="mt-0.5 truncate whitespace-pre-wrap break-all line-clamp-2">
-                          {matchingTool.result && matchingTool.result !== "Completed"
-                            ? matchingTool.result.substring(0, 300)
-                            : formatToolInput(matchingTool.input)}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
-        <div ref={feedEndRef} />
-      </div>
+function StreamdownBlock({ content, isStreaming }: { content: string; isStreaming: boolean }) {
+  const animatePlugin = useMemo(() => createAnimatePlugin({ animation: "fadeIn", duration: 200, sep: "word" }), []);
+
+  if (!content.trim()) return null;
+
+  return (
+    <div className="prose prose-sm max-w-none prose-headings:font-serif prose-headings:text-foreground prose-headings:font-bold prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:text-foreground/90 prose-p:leading-relaxed prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-xs prose-pre:bg-secondary prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-li:text-foreground/90 prose-li:leading-relaxed prose-table:text-sm prose-th:text-foreground prose-th:font-semibold prose-td:text-foreground/80 prose-hr:border-border">
+      <Streamdown animated={isStreaming ? animatePlugin : undefined}>
+        {content}
+      </Streamdown>
     </div>
+  );
+}
+
+function AssistantSegments({ segments, isStreaming, thinkingSteps, tools, content }: {
+  segments?: MessageSegment[];
+  isStreaming: boolean;
+  thinkingSteps?: ThinkingStep[];
+  tools?: { name: string; input: string; result?: string }[];
+  content: string;
+}) {
+  const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
+
+  const toggleStep = (stepNum: number) => {
+    setExpandedSteps(prev => {
+      const next = new Set(prev);
+      if (next.has(stepNum)) next.delete(stepNum);
+      else next.add(stepNum);
+      return next;
+    });
+  };
+
+  if (segments && segments.length > 0) {
+    return (
+      <>
+        {segments.map((segment, idx) => {
+          if (segment.type === "activity" && segment.steps.length > 0) {
+            const isLastSegment = idx === segments.length - 1;
+            return (
+              <div key={`activity-${idx}`} className="my-3 space-y-0 border-l-2 border-primary/20 ml-1">
+                <AnimatePresence initial={false}>
+                  {segment.steps.map((step, sIdx) => {
+                    let matchingTool: { name: string; input: string; result?: string } | undefined;
+                    if (step.tool && segment.tools) {
+                      const toolIdx = segment.steps.filter(s => s.tool).indexOf(step);
+                      if (toolIdx >= 0 && toolIdx < segment.tools.length) {
+                        matchingTool = segment.tools[toolIdx];
+                      }
+                    }
+                    return (
+                      <StepRow
+                        key={step.step}
+                        step={step}
+                        isLast={isLastSegment && sIdx === segment.steps.length - 1}
+                        isActive={isStreaming}
+                        tool={matchingTool}
+                        onToggle={() => toggleStep(step.step)}
+                        isExpanded={expandedSteps.has(step.step)}
+                      />
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+            );
+          }
+          if (segment.type === "text" && segment.content.trim()) {
+            const isLastSegment = idx === segments.length - 1;
+            return (
+              <StreamdownBlock
+                key={`text-${idx}`}
+                content={segment.content}
+                isStreaming={isStreaming && isLastSegment}
+              />
+            );
+          }
+          return null;
+        })}
+      </>
+    );
+  }
+
+  const allSteps = thinkingSteps || [];
+  const allTools = tools || [];
+
+  return (
+    <>
+      {allSteps.length > 0 && (
+        <div className="mb-4 space-y-0 border-l-2 border-primary/20 ml-1">
+          <AnimatePresence initial={false}>
+            {allSteps.map((step, sIdx) => {
+              let matchingTool: { name: string; input: string; result?: string } | undefined;
+              if (step.tool) {
+                const toolIdx = allSteps.filter(s => s.tool).indexOf(step);
+                if (toolIdx >= 0 && toolIdx < allTools.length) {
+                  matchingTool = allTools[toolIdx];
+                }
+              }
+              return (
+                <StepRow
+                  key={step.step}
+                  step={step}
+                  isLast={sIdx === allSteps.length - 1}
+                  isActive={isStreaming}
+                  tool={matchingTool}
+                  onToggle={() => toggleStep(step.step)}
+                  isExpanded={expandedSteps.has(step.step)}
+                />
+              );
+            })}
+          </AnimatePresence>
+        </div>
+      )}
+      <StreamdownBlock content={content} isStreaming={isStreaming} />
+    </>
   );
 }
 
@@ -305,7 +419,7 @@ export default function AgentConsole() {
               animate={{ opacity: 1 }}
               className="space-y-5 pb-4"
             >
-              {messages.map((msg) => (
+              {messages.map((msg, msgIdx) => (
                 <div key={msg.id}>
                   {msg.role === "user" ? (
                     <div className="flex justify-end">
@@ -319,23 +433,27 @@ export default function AgentConsole() {
                         <Bot className="w-3.5 h-3.5 text-primary" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        {msg.thinkingSteps && msg.thinkingSteps.length > 0 && (
-                          <LiveStepFeed
-                            steps={msg.thinkingSteps}
-                            isActive={isStreaming && messages[messages.length - 1]?.id === msg.id}
-                            toolDetails={msg.tools || []}
-                          />
-                        )}
+                        {(() => {
+                          const isLatest = msgIdx === messages.length - 1;
+                          const active = isStreaming && isLatest;
+                          const hasSegments = msg.segments && msg.segments.length > 0;
+                          const hasSteps = msg.thinkingSteps && msg.thinkingSteps.length > 0;
+                          const hasContent = !!msg.content;
 
-                        {msg.content ? (
-                          <div className="prose prose-sm max-w-none prose-headings:font-serif prose-headings:text-foreground prose-headings:font-bold prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:text-foreground/90 prose-p:leading-relaxed prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-xs prose-pre:bg-secondary prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-li:text-foreground/90 prose-li:leading-relaxed prose-table:text-sm prose-th:text-foreground prose-th:font-semibold prose-td:text-foreground/80 prose-hr:border-border">
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                              {msg.content}
-                            </ReactMarkdown>
-                          </div>
-                        ) : isStreaming && messages[messages.length - 1]?.id === msg.id && (!msg.thinkingSteps || msg.thinkingSteps.length === 0) ? (
-                          <StreamingPlaceholder />
-                        ) : null}
+                          if (!hasSegments && !hasSteps && !hasContent && active) {
+                            return <StreamingPlaceholder />;
+                          }
+
+                          return (
+                            <AssistantSegments
+                              segments={msg.segments}
+                              isStreaming={active}
+                              thinkingSteps={msg.thinkingSteps}
+                              tools={msg.tools}
+                              content={msg.content}
+                            />
+                          );
+                        })()}
                       </div>
                     </div>
                   )}
