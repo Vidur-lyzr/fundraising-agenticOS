@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useMemo } from "react";
-import { Streamdown, createAnimatePlugin } from "streamdown";
+import { Streamdown } from "streamdown";
 import "streamdown/styles.css";
 import { Send, Bot, Loader2, StopCircle, RefreshCcw, Brain, Database, FileText, CheckCircle2, Lightbulb, Globe, Wrench, Code2 } from "lucide-react";
 import { useSseChat, type ThinkingStep } from "@/hooks/use-sse-chat";
@@ -109,14 +109,14 @@ function StepRow({ step, isLast, isActive, tool, onToggle, isExpanded }: {
 }
 
 function StreamdownText({ content, isStreaming }: { content: string; isStreaming: boolean }) {
-  const animatePlugin = useMemo(() => createAnimatePlugin({ animation: "fadeIn", duration: 200, sep: "word" }), []);
+  const animateOpts = useMemo(() => ({ animation: "fadeIn" as const, duration: 200, sep: "word" as const }), []);
 
   if (!content.trim()) return null;
 
   return (
     <div className="prose max-w-none prose-sm prose-headings:text-foreground prose-p:text-foreground prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1 prose-code:rounded prose-li:text-foreground prose-ol:text-foreground prose-ul:text-foreground">
       <Streamdown
-        animated={isStreaming ? animatePlugin : undefined}
+        animated={isStreaming ? animateOpts : undefined}
       >
         {content}
       </Streamdown>

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Streamdown, createAnimatePlugin } from "streamdown";
+import { Streamdown } from "streamdown";
 import "streamdown/styles.css";
 import { Send, Bot, Loader2, StopCircle, RefreshCcw, Brain, Globe, Database, Lightbulb, FileText, Wrench, CheckCircle2, Search, Mail, Sparkles, BarChart3, Code2 } from "lucide-react";
 import { useSseChat, type ThinkingStep, type MessageSegment } from "@/hooks/use-sse-chat";
@@ -176,13 +176,13 @@ function StepRow({ step, isLast, isActive, tool, onToggle, isExpanded }: {
 }
 
 function StreamdownBlock({ content, isStreaming }: { content: string; isStreaming: boolean }) {
-  const animatePlugin = useMemo(() => createAnimatePlugin({ animation: "fadeIn", duration: 200, sep: "word" }), []);
+  const animateOpts = useMemo(() => ({ animation: "fadeIn" as const, duration: 200, sep: "word" as const }), []);
 
   if (!content.trim()) return null;
 
   return (
     <div className="prose prose-sm max-w-none prose-headings:font-serif prose-headings:text-foreground prose-headings:font-bold prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:text-foreground/90 prose-p:leading-relaxed prose-a:text-primary prose-strong:text-foreground prose-code:text-primary/80 prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-xs prose-pre:bg-secondary prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-li:text-foreground/90 prose-li:leading-relaxed prose-table:text-sm prose-th:text-foreground prose-th:font-semibold prose-td:text-foreground/80 prose-hr:border-border">
-      <Streamdown animated={isStreaming ? animatePlugin : undefined}>
+      <Streamdown animated={isStreaming ? animateOpts : undefined}>
         {content}
       </Streamdown>
     </div>
