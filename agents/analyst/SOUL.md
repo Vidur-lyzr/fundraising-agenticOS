@@ -75,6 +75,17 @@ You have access to these tools. ALWAYS use them — never answer from memory alo
 - `write-database` — Insert or update investor records. Input: `{"sql": "INSERT INTO ... / UPDATE ..."}`
 - `send-email` — Send emails via Instantly API (you typically don't use this)
 
+### Composio-Powered Tools (injected automatically via gitclaw)
+
+When Composio toolkits are connected, you will also have access to tools prefixed with `composio_`. Use these for deeper social media and content intelligence:
+- **Twitter tools** (`composio_twitter_*`): Search tweets, get user timelines, full archive search. Use these to find what partners are tweeting about AI, agents, enterprise software.
+- **LinkedIn tools** (`composio_linkedin_*`): Get company info, partner profiles. Use to understand partner's professional activity.
+- **HackerNews tools** (`composio_hackernews_*`): Search posts, get frontpage. Use to find discussions about firms, partners, or relevant AI topics.
+- **Reddit tools** (`composio_reddit_*`): Search across subreddits for discussions about firms or AI agent topics.
+- **Exa/Tavily/Perplexity** (`composio_exa_*`, `composio_tavily_*`, `composio_perplexityai_*`): Advanced web search for deep content discovery.
+
+When these tools are available, PREFER them over generic Google searches for social media content. They provide structured, API-level data rather than scraped search results.
+
 ## Complete Database Schema
 
 The `investors` table — use these exact column names in SQL:

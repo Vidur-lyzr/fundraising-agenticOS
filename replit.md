@@ -17,6 +17,7 @@ Two-agent fundraising intelligence system for Lyzr's Series B round. Features an
 - **Build**: esbuild (CJS bundle)
 - **Agent runtime**: gitclaw SDK (`query()`) — git-native agent framework
 - **Agent spec**: gitagent v0.1.0 — framework-agnostic agent standard
+- **Social intelligence**: Composio via gitclaw's built-in ComposioAdapter (Twitter, LinkedIn, HackerNews, Reddit, Exa, Tavily, etc.)
 - **LLM**: Anthropic Claude Sonnet via gitclaw multi-provider support
 - **Frontend**: React + Vite, Tailwind CSS v4 (warm earthy theme)
 - **Fonts**: Playfair Display (headings/serif), DM Sans (body/sans), JetBrains Mono (monospace)
@@ -169,7 +170,9 @@ The agent-engine.ts is a **thin wrapper** around gitclaw's `query()` SDK. It doe
 2. gitclaw's internal `loadDeclarativeTools()` reads `tools/*.yaml` from the agent directory
 3. For each tool YAML with `implementation.script`, gitclaw spawns the bash script
 4. Scripts receive tool args as JSON on stdin and return results on stdout
-5. Tool results stream back through `query()` as `GCMessage` events
+5. **Composio tools** are loaded via gitclaw's `ComposioAdapter.getToolsForQuery()` and injected via `options.tools`
+6. Composio tools are prefixed `composio_{toolkit}_{action}` and execute through Composio's REST API
+7. Tool results stream back through `query()` as `GCMessage` events
 
 ### Hook Event Names (gitclaw runtime)
 

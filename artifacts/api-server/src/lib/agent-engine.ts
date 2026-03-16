@@ -1,10 +1,26 @@
 import { query } from "gitclaw";
-import type { GCMessage } from "gitclaw";
+import type { GCMessage, GCToolDefinition } from "gitclaw";
 import { db, agentLogTable } from "@workspace/db";
 import path from "path";
 import { fileURLToPath } from "url";
 
 const gcPath = path.dirname(fileURLToPath(import.meta.resolve("gitclaw")));
+
+const { ComposioAdapter } = await import(path.join(gcPath, "composio", "adapter.js"));
+
+let composioAdapter: InstanceType<typeof ComposioAdapter> | null = null;
+
+function getComposioAdapter() {
+  if (!composioAdapter && process.env.COMPOSIO_API_KEY) {
+    composioAdapter = new ComposioAdapter({
+      apiKey: process.env.COMPOSIO_API_KEY,
+      userId: "peter-agent",
+    });
+  }
+  return composioAdapter;
+}
+
+export { getComposioAdapter };
 
 const { startScheduler: _startScheduler, reloadSchedules: _reloadSchedules } =
   await import(path.join(gcPath, "schedule-runner.js"));
@@ -68,12 +84,31 @@ export async function* streamAgentChat(
 
   yield { type: "thinking", step: ++stepCount, action: "Analyzing your request", category: "thinking" };
 
+  let composioTools: GCToolDefinition[] = [];
+  const adapter = getComposioAdapter();
+  if (adapter) {
+    try {
+      composioTools = await adapter.getToolsForQuery(message, 15);
+      if (composioTools.length > 0) {
+        yield {
+          type: "thinking",
+          step: ++stepCount,
+          action: `Loaded ${composioTools.length} Composio tools`,
+          category: "action",
+        };
+      }
+    } catch (err) {
+      console.error("[composio] Failed to load tools:", err);
+    }
+  }
+
   try {
     for await (const msg of query({
       prompt: message,
       dir: agentDir,
       model: "anthropic:claude-sonnet-4-20250514",
       replaceBuiltinTools: true,
+      tools: composioTools.length > 0 ? composioTools : undefined,
       constraints: {
         maxTokens: 4096,
         temperature: agentName === "analyst" ? 0.3 : 0.5,
@@ -88,7 +123,20 @@ export async function* streamAgentChat(
         }
         case "tool_use": {
           lastToolName = (msg as any).toolName || "";
-          const toolLabel = TOOL_LABELS[lastToolName] || { action: `Using ${lastToolName.replace(/-/g, " ")}`, category: "action" };
+          let toolLabel = TOOL_LABELS[lastToolName];
+          if (!toolLabel && lastToolName.startsWith("composio_")) {
+            const parts = lastToolName.replace("composio_", "").split("_");
+            const toolkit = parts[0] || "composio";
+            const toolkitLabels: Record<string, string> = {
+              twitter: "Twitter", linkedin: "LinkedIn", hackernews: "Hacker News",
+              reddit: "Reddit", serpapi: "Google Search", tavily: "Web search",
+              exa: "Exa search", firecrawl: "Firecrawl", perplexityai: "Perplexity AI",
+              news_api: "News API", gmail: "Gmail",
+            };
+            const label = toolkitLabels[toolkit] || toolkit;
+            toolLabel = { action: `Using ${label}`, category: "research" };
+          }
+          if (!toolLabel) toolLabel = { action: `Using ${lastToolName.replace(/-/g, " ")}`, category: "action" };
           const toolArgs = (msg as any).args || {};
 
           let detail = "";

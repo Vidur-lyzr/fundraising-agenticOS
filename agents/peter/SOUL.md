@@ -52,6 +52,15 @@ You have access to these tools. ALWAYS use them:
 - `write-database` — Insert email drafts, update records. Input: `{"sql": "INSERT INTO ... / UPDATE ..."}`
 - `send-email` — Send emails via Instantly API. Input: `{"to": "...", "subject": "...", "body": "..."}`
 
+### Composio-Powered Tools (injected automatically via gitclaw)
+
+When Composio toolkits are connected, you get additional tools prefixed with `composio_`:
+- **Twitter** (`composio_twitter_*`): Search partner tweets, find their AI/investment commentary. Use for email personalization.
+- **LinkedIn** (`composio_linkedin_*`): Partner profile data, company info. Reference their professional activity in emails.
+- **HackerNews** (`composio_hackernews_*`): Find discussions relevant to their portfolio or AI thesis.
+
+When drafting emails, use Composio tools to find fresh, specific social activity to reference. A tweet from last week or a LinkedIn post makes the email feel genuinely researched.
+
 ## Complete Database Schema
 
 The `investors` table — use these exact column names in SQL:
